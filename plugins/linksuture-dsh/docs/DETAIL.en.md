@@ -1,4 +1,4 @@
-# LinkSuture 0.1.0 — Implementation Notes
+# LinkSuture 0.1.1 — Implementation Notes
 
 [Plugin README](../README.md) · [中文](DETAIL.zh.md) · [Project home](../../../README.md)
 
@@ -12,7 +12,7 @@ A compact view of whether network protection is working, without putting recover
 | --- | --- | --- |
 | Core guard | `src/reliability.js`, `src/engine.js`, `src/policy.js` | 30 s / 15 s cadence, EWMA scores, cooldown, switch margin, reports, hosts rollback |
 | Host half | `plugins/linksuture-dsh/index.js` | Reads whitelisted runtime data and DSH profile settings; registers a read-only same-origin route |
-| Web half | `plugins/linksuture-dsh/client.js`, `locale/*.json` | Composer-dock card, automatic/manual refresh, Chinese/English, accessible state labels |
+| Web half | `plugins/linksuture-dsh/client.js`, `locale/*.json` | Status card in the plugin detail Settings page, automatic/manual refresh, Chinese/English, accessible state labels |
 | Manifest | `plugins/linksuture-dsh/package.json`, `cordis.patch.yml` | Declares the DSH bundle and Web client injection; DSH owns installation |
 
 ## Cadence and anti-flap
@@ -26,7 +26,7 @@ A compact view of whether network protection is working, without putting recover
 
 ```text
 local state/reports ─┐
-                     ├─ Host buildSnapshot() ── whitelisted JSON ── GET /linksuture/status ── Web dock
+                     ├─ Host buildSnapshot() ── whitelisted JSON ── GET /linksuture/status ── Web Settings card
 DSH profile ─────────┘                                                                      (same-origin, 10 s refresh)
 ```
 
@@ -34,11 +34,11 @@ DSH profile ─────────┘                                      
 - `buildSnapshot` explicitly selects version, capture time, cadence, guard liveness/report age, pinned node and latest verdict, run count, report summary, each candidate's IP/level/score/sample count/success-failure totals/cooldown, aggregate counts, and DSH retryPolicy whitelist plus `streamIdleTimeoutMs` for the two built-in DeepSeek providers.
 - `readDshProtection(profileDir)` matches only top-level `llm-deepseek` and `llm-deepseek-account`; a `retryPolicy` field must be inside that provider's child block. It returns no full model config, environment values, secrets, or credentials.
 - A guard is fresh only when the `guard.lock` PID exists and the latest report is at most 95 seconds old. Otherwise the UI distinguishes stopped, stale data, and an older guard. State from an older guard without reliability samples falls back to observing; the card does not fabricate a reliable score.
-- The Web half registers the `linksuture` locale namespace and a `conversation.composer.dock` card through `__ModuleLoader__`. It uses only `React.createElement` and inline styles: no build step, CDN, or browser storage. Chinese and English entries mirror the Host response fields.
+- The Web half registers the `linksuture` locale namespace through `__ModuleLoader__` and contributes one status card only to `plugins.bundle.settings`. The component checks `subject.kind === 'bundle'` and `subject.pkg.name === 'linksuture-dsh'`, returning nothing for other bundles; it registers nothing in `conversation.composer.dock` or any conversation slot. The Web client declares the `@deepseek-ai/dsh-client-ui-plugin-manager` dependency. It uses only `React.createElement` and inline styles: no build step, CDN, or browser storage. Chinese and English entries mirror the Host response fields.
 
 ## Running in DSH
 
-- Install through DSH → Plugins → Add plugin → the `plugins/linksuture-dsh` directory, or the release's `linksuture-dsh-0.1.0.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
+- Install through DSH → Plugins → Add plugin → the `plugins/linksuture-dsh` directory, or the release's `linksuture-dsh-0.1.1.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
 - Start `.\Start-AutoFix.cmd` before previewing. If the card says data is stale, check the guard console and report time. The plugin does not launch the guard.
 - Compatibility: DSH `0.4.0-rc.1` (desktop Web), Node ≥20. The card is read-only; it has no buttons that write hosts, reconnect Wi-Fi, or change retry settings.
 
@@ -48,7 +48,7 @@ For the two existing providers `llm-deepseek` and `llm-deepseek-account`, the `c
 
 ## Verification and release
 
-- `npm test`: 44 tests covering 30/15 scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host route methods/response handling, UI binding, bilingual key parity, and dangerous browser storage APIs.
-- Live preview: after installing into the running desktop profile and refreshing, inspect the card, expand node details, and check the Host JSON contains no credential fields. Archived screenshots are release evidence, not a substitute for a live test.
-- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack`. Both are version `0.1.0`; release assets include SHA-256.
+- `npm test`: 44 tests covering 30/15 scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host route methods/response handling, the Settings slot and subject filter, bilingual key parity, and dangerous browser storage APIs.
+- Live preview: install and load the plugin in a running DSH, confirm no LinkSuture composer card appears in conversations, open the LinkSuture detail in plugin management and verify the live status card and node details on its Settings page; then check the Host JSON contains no credential fields. Archived screenshots are release evidence, not a substitute for a live test.
+- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack`. Both are version `0.1.1`; release assets include SHA-256.
 - MIT, unofficial, no warranty. Read-only does not remove authorization duties: use only on owned or authorized devices and redact reports before sharing.

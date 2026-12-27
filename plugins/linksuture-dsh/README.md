@@ -1,16 +1,16 @@
-# linksuture-dsh 0.1.0
+# linksuture-dsh 0.1.1
 
 [中文](#中文) · [English](#english) · [Root README](../../README.md) · [细节 / Details](docs/DETAIL.zh.md)
 
 ## 中文
 
-给 DeepSeek Harness（DSH）会话输入区加一张 **LinkSuture 网络状态卡**。它只读本机状态，不代替后台守护进程。
+在 DeepSeek Harness（DSH）的 **插件管理 → LinkSuture 插件详情 → 设置** 中显示一张 **LinkSuture 网络状态卡**。它不挂载到会话或输入区；只读本机状态，不代替后台守护进程。
 
 ### 安装与预览
 
 - **图形界面**：DSH → Plugins（插件）→ Add plugin（添加插件）→ 选择本地目录 `plugins/linksuture-dsh`。安装会在当前 profile 生效，所有会话共享。
 - **发布包**：在 Release 资产中解压后，选择其中的 `.tgz` 或解压目录安装；插件本身不依赖 LinkSuture 主程序即可显示“未启动”状态。
-- **看效果**：先运行 `Start-AutoFix.cmd` 并保持窗口开启；安装后按提示重启或刷新 DSH。会话输入区出现 LinkSuture 卡片即成功；若没有，先确认插件已启用、页面已重载。
+- **看效果**：先运行 `Start-AutoFix.cmd` 并保持窗口开启；安装后按提示重启或刷新 DSH。打开左侧“插件”，找到并打开 `linksuture-dsh`，在“设置”标签页查看 LinkSuture 状态卡；对话区和输入区不应出现该卡片。若没有，先确认插件已启用、页面已重载。
 - **卸载**：在 DSH 插件管理中停用或移除 `linksuture-dsh`。插件不修改 DSH 配置、不写系统设置。
 
 ### 显示内容
@@ -34,20 +34,20 @@
 # 在 LinkSuture 根目录
 npm test                         # 44 项，含 Host 路由、状态解析、界面与双语测试
 cd plugins\linksuture-dsh
-npm pack                         # 生成 linksuture-dsh-0.1.0.tgz
+npm pack                         # 生成 linksuture-dsh-0.1.1.tgz
 ```
 
 开发细节与验收清单见 [DETAIL.zh.md](docs/DETAIL.zh.md)。
 
 ## English
 
-A **read-only LinkSuture network status card** in the DeepSeek Harness (DSH) composer dock. It reports local state; it is not the guard itself.
+A **read-only LinkSuture network status card** in **DeepSeek Harness (DSH) plugin management → LinkSuture plugin details → Settings**. It is not mounted in conversations or the composer, reports local state only, and is not the guard itself.
 
 ### Install and preview
 
 - **GUI**: DSH → Plugins → Add plugin → choose the local `plugins/linksuture-dsh` directory. Installation applies to the current profile across sessions.
 - **Release archive**: unpack it and choose the included `.tgz` or unpacked directory. Without the main LinkSuture guard the card still loads and says it is not running.
-- **Preview**: start `Start-AutoFix.cmd` and keep its window open, then restart or refresh DSH when prompted. The LinkSuture card appears in the composer dock when installation succeeded. If not, check the bundle is enabled and reload once.
+- **Preview**: start `Start-AutoFix.cmd` and keep its window open, then restart or refresh DSH when prompted. Open **Plugins** in the sidebar, open `linksuture-dsh`, and view the LinkSuture card on the **Settings** tab. It must not appear in conversations or the composer. If it is absent from Settings, check the bundle is enabled and reload once.
 - **Uninstall**: disable or remove `linksuture-dsh` in DSH plugin management. It does not edit DSH settings or system configuration.
 
 ### What it shows
@@ -71,7 +71,7 @@ A **read-only LinkSuture network status card** in the DeepSeek Harness (DSH) com
 # From the LinkSuture root
 npm test                         # 44 tests: Host route, state parsing, UI, i18n
 cd plugins\linksuture-dsh
-npm pack                         # creates linksuture-dsh-0.1.0.tgz
+npm pack                         # creates linksuture-dsh-0.1.1.tgz
 ```
 
 See [DETAIL.en.md](docs/DETAIL.en.md) for the development contract and acceptance checklist.

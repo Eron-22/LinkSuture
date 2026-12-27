@@ -53,7 +53,7 @@ test('DSH 插件快照只暴露白名单字段，正确显示固定节点、可�
   const fixture = fixtureData()
   try {
     const snapshot = buildSnapshot({ dataDir: fixture.data, profileDir: fixture.root, now: fixture.now })
-    assert.equal(snapshot.version, '0.1.0')
+    assert.equal(snapshot.version, '0.1.1')
     assert.equal(snapshot.available, true)
     assert.deepEqual(snapshot.schedule, { intervalSec: 30, retrySec: 15 })
     assert.equal(snapshot.guard.alive, true)
@@ -147,7 +147,7 @@ test('状态路由只接受 GET/HEAD，返回同源只读 JSON', async () => {
   } finally { fs.rmSync(fixture.root, { recursive: true, force: true }) }
 })
 
-test('网页模块按 DSH 客户端格式注册，双语气泡文案完整且不依赖外部资源', () => {
+test('网页模块只向 LinkSuture 插件详情的设置页注册状态卡，双语文案完整且不依赖外部资源', () => {
   const source = fs.readFileSync(path.join(pluginDir, 'client.js'), 'utf8')
   let loaded
   const sandbox = {
@@ -182,12 +182,22 @@ test('网页模块按 DSH 客户端格式注册，双语气泡文案完整且不
   const ownDict = (value) => JSON.parse(JSON.stringify(value))
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(pluginDir, 'locale', 'zh.json'), 'utf8')), ownDict(dictionaries.values.zh))
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(pluginDir, 'locale', 'en.json'), 'utf8')), ownDict(dictionaries.values.en))
-  assert.equal(slot.definition.name, 'conversation.composer.dock')
+  assert.equal(slot.definition.name, 'plugins.bundle.settings')
   assert.equal(slot.definition.id, 'linksuture-status')
-  const tree = slot.component()
+  assert.equal(slot.component({ subject: { kind: 'item', id: 'linksuture-dsh' } }), null)
+  assert.equal(slot.component({ subject: { kind: 'bundle', pkg: { name: 'another-plugin' } } }), null)
+  const wrapper = slot.component({ subject: { kind: 'bundle', pkg: { name: 'linksuture-dsh' } } })
+  assert.equal(wrapper.type.name, 'LinkSutureStatusCard')
+  const tree = wrapper.type()
   assert.equal(tree.type, 'section')
-  assert.equal(tree.props['data-linksuture-dock'], '0.1.0')
+  assert.equal(tree.props['data-linksuture-section'], 'settings')
+  assert.equal(tree.props['data-linksuture-dock'], undefined)
   assert.equal(tree.children[0].children[0].children[1].children[0], 'LinkSuture')
+  assert.equal(source.includes('conversation.composer.dock'), false)
+  assert.equal(source.includes('plugins.bundle.settings'), true)
+  const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'))
+  assert.equal(pkg.version, '0.1.1')
+  assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-plugin-manager'])
   assert.equal(/https?:\/\//.test(source), false)
   assert.equal(/localStorage|document\.cookie|dangerouslySetInnerHTML/.test(source), false)
 })

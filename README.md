@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [插件说明](plugins/linksuture-dsh/README.md) · [实现细节](plugins/linksuture-dsh/docs/DETAIL.zh.md) · [安全](SECURITY.md) · [隐私](PRIVACY.md) · [更新记录](CHANGELOG.md)
 
-**版本 0.1.0** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
+**版本 0.1.1** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
 
 LinkSuture 是一个本地网络排障与可回滚自愈工具：区分无线/DHCP 问题、认证门户、DNS 选到坏节点、单节点故障和共同上游故障；只在证据充分时修改自己管理的 hosts 段。它附带一个 **DeepSeek Harness（DSH）只读状态插件**。
 
@@ -17,7 +17,7 @@ LinkSuture 是一个本地网络排障与可回滚自愈工具：区分无线/DH
 | 防抖 | 连续失败先观察；不主动固定观察中或不可靠节点；备选必须健康、非冷却、达到可靠线，并比当前固定节点高至少 0.08 才切换；失败节点冷却 180 秒；无可靠备选就留在原地 |
 | 真实探测 | 只用本机已有 DeepSeek 凭据向 `api.deepseek.com` 发正常 TLS 请求，以真实鉴权结果判断；401、假 200、TCP 可达和超时不算健康。凭据值不写日志、状态或报告 |
 | DSH 保护 | 对内置两个 DeepSeek 模型提供方延长有界重试：`normal` 模式，最多 **60** 次、退避上限 **180 秒**、流空闲超时 **15 分钟**；不再因短暂抖动很快停止，也不无限重试 |
-| DSH 插件 | `linksuture-dsh@0.1.0` 在会话输入区显示本地状态卡：守护新鲜度、固定节点及评分、下一轮节奏、可靠性统计、DSH 参数、可展开节点明细；仅同源只读，不提供写操作、不读凭据 |
+| DSH 插件 | `linksuture-dsh@0.1.1` 只在 **DSH 插件管理 → LinkSuture 插件详情 → 设置** 显示本地状态卡，不出现在对话界面：守护新鲜度、固定节点及评分、下一轮节奏、可靠性统计、DSH 参数、可展开节点明细；仅同源只读，不提供写操作、不读凭据 |
 | 报告与发布 | HTML/JSON 报告脱敏、最多保留 20 份；根项目与插件均可独立打包，发布物含校验和 |
 
 ## 快速开始
@@ -41,7 +41,7 @@ LinkSuture 是一个本地网络排障与可回滚自愈工具：区分无线/DH
 
 ## DSH 插件
 
-插件位于 [`plugins/linksuture-dsh`](plugins/linksuture-dsh)，安装方法、预览步骤和中英说明见[插件 README](plugins/linksuture-dsh/README.md)。它是一个普通 DSH bundle，安装后自动注册 Host 路由 `GET /linksuture/status` 与 Web 客户端输入区卡片。
+插件位于 [`plugins/linksuture-dsh`](plugins/linksuture-dsh)，安装方法、预览步骤和中英说明见[插件 README](plugins/linksuture-dsh/README.md)。它是一个普通 DSH bundle，安装后自动注册 Host 路由 `GET /linksuture/status`，并通过 `plugins.bundle.settings` 只为自己的插件详情“设置”页提供状态卡；不注册会话或输入区组件。
 
 - Host 仅返回白名单字段，不接受写入；同源认证由 DSH 自带。
 - Client 不依赖 CDN、外部字体或图片，不写 localStorage/Cookie；每 10 秒刷新一次，中英文跟随 DSH 语言。
@@ -61,7 +61,7 @@ LinkSuture 是一个本地网络排障与可回滚自愈工具：区分无线/DH
 ```text
 LinkSuture/
 ├─ src/                     核心：探测、DNS、可靠性、策略、hosts、报告
-├─ plugins/linksuture-dsh/  DSH 0.1.0 插件（Host、Web Client、i18n、文档）
+├─ plugins/linksuture-dsh/  DSH 0.1.1 插件（Host、Web Client、i18n、文档）
 ├─ tests/                   策略、恢复、隐私、界面绑定与插件测试
 ├─ Start-AutoFix.cmd        管理员守护入口
 └─ release/                 可选的本地产物目录（压缩包、校验和；不纳入版本控制）

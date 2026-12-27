@@ -2,7 +2,7 @@
 
 [中文](README.md) · [DSH plugin](plugins/linksuture-dsh/README.md) · [Implementation notes](plugins/linksuture-dsh/docs/DETAIL.en.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.1.0** · MIT · Windows 10/11 · Node.js 20+ · zero third-party runtime dependencies
+**Version 0.1.1** · MIT · Windows 10/11 · Node.js 20+ · zero third-party runtime dependencies
 
 LinkSuture is a local network diagnostics and reversible recovery tool. It distinguishes Wi-Fi/DHCP faults, captive portals, bad DNS choices, single-node failures, and a failing upstream. It edits only its own marked `hosts` section and only when the evidence supports it. It includes a **read-only DeepSeek Harness (DSH) status plugin**.
 
@@ -17,7 +17,7 @@ LinkSuture is a local network diagnostics and reversible recovery tool. It disti
 | Anti-flap | Observe consecutive failures before switching. Never proactively pin an observing or unreliable node. A replacement must be healthy, not cooling down, reliable, and ahead of the current pinned node by at least 0.08. Failed nodes cool down for 180 s. Stay put when no reliable replacement exists |
 | Real probes | A normal TLS request to `api.deepseek.com`, authenticated with a credential already on this machine. Only a valid authenticated response is healthy; TCP reachability, 401, a fake 200, and timeouts do not count. Credential values never enter logs, state, or reports |
 | DSH protection | Bounded longer retries for both built-in DeepSeek model providers: `normal` mode, up to **60** retries, **180 s** maximum backoff, **15 min** stream-idle timeout. Brief outages no longer stop work almost immediately, but retries are not unbounded |
-| DSH plugin | `linksuture-dsh@0.1.0` adds a local status card to the composer dock: guard freshness, pinned node and reliability, next cadence, reliability counts, DSH protection, and expandable node details. Same-origin read-only; no write route and no credential access |
+| DSH plugin | `linksuture-dsh@0.1.1` shows its local status card only in **DSH plugin management → LinkSuture plugin details → Settings**, never in the conversation UI: guard freshness, pinned node and reliability, next cadence, reliability counts, DSH protection, and expandable node details. Same-origin read-only; no write route and no credential access |
 | Reports and releases | Redacted HTML/JSON reports, last 20 kept; root project and plugin can be packed independently; release artifacts have checksums |
 
 ## Quick start
@@ -41,7 +41,7 @@ LinkSuture is a local network diagnostics and reversible recovery tool. It disti
 
 ## DSH plugin
 
-The bundle lives in [`plugins/linksuture-dsh`](plugins/linksuture-dsh). Installation, preview, and bilingual notes are in the [plugin README](plugins/linksuture-dsh/README.md). It is a normal DSH bundle: installing it registers `GET /linksuture/status` on the Host and a composer-dock status card on the Web client.
+The bundle lives in [`plugins/linksuture-dsh`](plugins/linksuture-dsh). Installation, preview, and bilingual notes are in the [plugin README](plugins/linksuture-dsh/README.md). It is a normal DSH bundle: installing it registers `GET /linksuture/status` on the Host and contributes the status card through `plugins.bundle.settings` only to its own plugin detail Settings page. It registers no conversation or composer component.
 
 - The Host returns only whitelisted fields and accepts no writes; DSH supplies same-origin authentication.
 - The client uses no CDN, remote fonts, or images, and writes no localStorage or cookies. It refreshes every 10 s and follows the DSH language for Chinese/English.
@@ -61,7 +61,7 @@ The bundle lives in [`plugins/linksuture-dsh`](plugins/linksuture-dsh). Installa
 ```text
 LinkSuture/
 ├─ src/                     Probes, DNS, reliability, policy, hosts, reports
-├─ plugins/linksuture-dsh/  DSH 0.1.0 bundle (Host, Web client, i18n, docs)
+├─ plugins/linksuture-dsh/  DSH 0.1.1 bundle (Host, Web client, i18n, docs)
 ├─ tests/                   Policy, recovery, privacy, UI binding, plugin tests
 ├─ Start-AutoFix.cmd        Administrator guard entry
 └─ release/                 Optional local artifacts directory (archives, checksums; not versioned)

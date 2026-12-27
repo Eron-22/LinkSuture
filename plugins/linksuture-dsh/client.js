@@ -1,5 +1,5 @@
 /**
- * LinkSuture status dock for the DSH web client.
+ * Read-only LinkSuture status card for the LinkSuture bundle's DSH settings detail.
  * Plain browser module in the host's lazy-module format: no bundler, remote
  * assets, cookies, storage, or write actions. The only request is the
  * authenticated same-origin, read-only status resource.
@@ -12,6 +12,8 @@ window.__ModuleLoader__.load({
     const { useState, useEffect } = React
     const NS = 'linksuture'
     const POLL_MS = 10000
+    const PLUGIN_VERSION = '0.1.1'
+    const PLUGIN_PACKAGE = 'linksuture-dsh'
 
     const zh = {
       localStatus: '本地状态',
@@ -98,8 +100,8 @@ window.__ModuleLoader__.load({
       return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0')
     }
 
-    function makeDock(ctx) {
-      return function LinkSutureDock() {
+    function makeStatusCard(ctx) {
+      return function LinkSutureStatusCard() {
         const [, setLocaleRevision] = useState(0)
         const [data, setData] = useState(null)
         const [error, setError] = useState(null)
@@ -180,12 +182,12 @@ window.__ModuleLoader__.load({
           empty: { fontSize: 12.2, color: MUTED },
         }
 
-        const cardProps = { 'aria-label': 'LinkSuture', style: styles.card, 'data-linksuture-dock': '0.1.0' }
+        const cardProps = { 'aria-label': 'LinkSuture', style: styles.card, 'data-linksuture-section': 'settings' }
         const header = h('div', { style: styles.row },
           h('div', { style: styles.brand },
             h(BrandMark),
             h('span', { style: styles.title }, 'LinkSuture'),
-            h('span', { style: styles.version }, 'v' + (data && data.version ? data.version : '0.1.0')),
+            h('span', { style: styles.version }, 'v' + (data && data.version ? data.version : PLUGIN_VERSION)),
             h('span', { style: styles.pill, role: 'status' }, h('span', { style: styles.dot(statusColor) }), tx(status))),
           h('button', { type: 'button', style: styles.refresh, onClick: refresh, disabled: refreshing, 'aria-label': tx('refreshAria'), title: tx('refreshAria') },
             h(RefreshMark), tx('refresh')))
@@ -260,12 +262,17 @@ window.__ModuleLoader__.load({
       inject: ['slots', 'locale'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'linksuture: locale dictionaries')
-        const Dock = makeDock(ctx)
-        ctx.slots.inject('conversation.composer.dock', () => ctx.slots.register({
-          name: 'conversation.composer.dock',
+        const StatusCard = makeStatusCard(ctx)
+        function LinkSuturePluginSettings({ subject }) {
+          if (!subject || subject.kind !== 'bundle' || !subject.pkg || subject.pkg.name !== PLUGIN_PACKAGE) return null
+          return h(StatusCard)
+        }
+        // Only contribute to this bundle's own Settings detail, never to the conversation UI.
+        ctx.slots.inject('plugins.bundle.settings', () => ctx.slots.register({
+          name: 'plugins.bundle.settings',
           id: 'linksuture-status',
           order: 20,
-        }, Dock))
+        }, LinkSuturePluginSettings))
       },
     }
   },

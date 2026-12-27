@@ -1,5 +1,11 @@
 # Changelog / 更新记录
 
+## 0.1.1 — 2026-12-27
+
+### Fixed / 修正
+
+- `linksuture-dsh@0.1.1`: remove the `conversation.composer.dock` registration completely. The read-only status card now uses `plugins.bundle.settings`, filters on the `linksuture-dsh` bundle `subject`, and appears only in the LinkSuture bundle detail's Settings page in DSH plugin management. The Web client now declares the plugin-manager UI dependency instead of the conversation UI. / 彻底移除会话输入区注册；只在 DSH 插件管理的 LinkSuture 详情“设置”页显示只读状态卡，并改为声明插件管理 UI 依赖。功能、同源只读边界和轮询节奏不变。 Supersedes the misplaced card in 0.1.0. / 取代 0.1.0 中位置错误的卡片。
+
 ## 0.1.0 — 2026-12-27
 
 First public preview. Supersedes the internal prototype drafts. / 首个公开预览版，取代内部实验稿。
