@@ -1,0 +1,36 @@
+# 隐私说明
+
+## 本地保存什么
+
+运行数据默认在 `%LOCALAPPDATA%\LinkSuture\data`（可用环境变量 `LINKSUTURE_DATA_DIR` 重定向）：
+
+- 私有配置 `config.json`（可选）。
+- `state.json`：最近网络配置名、候选健康统计、hosts 接管基线与回滚信息、有限的恢复尝试记录。
+- `backups/`：接管前 hosts 原文与每次改写前的快照，用于无损回滚。
+- `logs/linksuture.log`：轮转的结构化本地日志，可能包含本机路径、接口名与诊断结论。
+- `reports/`：默认脱敏的 HTML/JSON 报告与最多 20 份归档；`history.jsonl` 只记录结论摘要。
+
+这些文件不上传到 LinkSuture 的服务器（项目没有服务器）。发送报告或提交 issue 前仍请检查内容。
+
+## 保存的报告默认隐藏
+
+- 主机名、Windows 用户/工作区路径、进程 PID 与完整命令行。
+- Wi-Fi SSID、profile、内网 IPv4、默认网关、路由、DNS 服务器、适配器统计。
+- DSH 已建立的连接地址、端口与 PID（诊断仍在内存里使用这些信息判断，但不落盘）。
+- 认证门户重定向的查询字符串、片段与原始登录地址。报告仅保留协议、域名与路径。
+
+报告仍包含主机系统版本、公网 DNS 回答和候选节点、HTTP 状态、延迟、建议与动作结果。这些是排障所需的网络测量数据。`privacy.includeHostname=true` 会关闭保存时的脱敏；仅在信任保存位置时使用。
+
+## 会访问哪些外部服务
+
+诊断期间会直接向网络发出最小必要请求：系统 DNS，以及配置里的公共 DNS（默认 AliDNS、DNSPod、114DNS）、Microsoft NCSI 与 Apple Captive 的无凭据 HTTP 连通性探针、候选节点的 TLS 探测。可把 `portal.enabled` 设为 `false` 或清空 `portal.probes` 关闭门户探针；DNS 与节点探测是核心功能，无法同时保持诊断能力又联网。
+
+## 凭据
+
+- API Key 可来自环境变量 `DEEPSEEK_API_KEY` 或本机 DSH 凭据库中的 `DEEPSEEK_API_KEY`。只在内存中使用，不写入报告、日志、状态或浏览器存储。
+- 默认不会启用 DSH 账号令牌。只有私有配置同时设置 `credentials.allowAccountTokenProbe=true` 与 `credentials.mode="account-message"` 才可能读取并用于明示的私有兼容探测；公共默认配置始终为 `false`。不建议在共享/公共仓库配置中启用。
+- 门户登录由用户自己在浏览器完成，LinkSuture 不读取浏览器 Cookie，不代填、保存或提交校园网账号密码/验证码。
+
+## 删除数据
+
+停止守护并运行 `LinkSuture.cmd rollback` 恢复 hosts，然后退出并删除整个 `%LOCALAPPDATA%\LinkSuture` 目录即可移除状态、备份、日志和报告。删除前请确认不再需要回滚。旧版本 `NetRescue` 的数据目录 `%LOCALAPPDATA%\NetRescue` 可在确认迁移/回滚完成后手动移除。

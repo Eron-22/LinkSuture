@@ -1,0 +1,16 @@
+# Runtime data, reports, logs, backups and local overrides must never be committed.
+/data/
+*.bak
+*.tmp
+*.log
+logs/
+node_modules/
+.env
+.env.*
+*.local.json
+config.local.json
+coverage/
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

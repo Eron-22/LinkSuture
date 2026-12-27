@@ -1,0 +1,41 @@
+{
+  "name": "linksuture",
+  "version": "2.1.0",
+  "description": "LinkSuture：面向 Windows 的校园网/热点间歇断网诊断与可回滚自愈工具，零第三方依赖。",
+  "license": "MIT",
+  "main": "src/cli.js",
+  "bin": {
+    "linksuture": "src/cli.js"
+  },
+  "files": [
+    "src",
+    "config.json",
+    "*.cmd",
+    "README.md",
+    "LICENSE",
+    "SECURITY.md",
+    "PRIVACY.md",
+    "CHANGELOG.md"
+  ],
+  "scripts": {
+    "diagnose": "node src/cli.js diagnose",
+    "repair": "node src/cli.js repair",
+    "guard": "node src/cli.js guard",
+    "portal": "node src/cli.js portal",
+    "start": "node src/cli.js guard",
+    "test": "node --test tests/hosts-engine.test.js tests/policy.test.js tests/hardening.test.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "os": [
+    "win32"
+  ],
+  "keywords": [
+    "windows",
+    "network",
+    "dns",
+    "captive-portal",
+    "troubleshooting"
+  ]
+}

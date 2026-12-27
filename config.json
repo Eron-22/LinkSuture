@@ -1,0 +1,64 @@
+{
+  "targetHost": "api.deepseek.com",
+  "port": 443,
+  "intervalSec": 60,
+  "probeTimeoutMs": 8000,
+  "failureThreshold": 2,
+  "logRetentionMb": 8,
+  "dns": {
+    "queryTimeoutMs": 2500,
+    "resolvers": [
+      { "name": "AliDNS", "server": "223.5.5.5" },
+      { "name": "DNSPod", "server": "119.29.29.29" },
+      { "name": "114DNS", "server": "114.114.114.114" }
+    ]
+  },
+  "candidates": {
+    "seed": ["183.131.191.171", "61.170.66.121"],
+    "max": 14
+  },
+  "portal": {
+    "enabled": true,
+    "timeoutMs": 2800,
+    "probes": [
+      {
+        "name": "Microsoft NCSI",
+        "url": "http://www.msftconnecttest.com/connecttest.txt",
+        "expect": "Microsoft Connect Test",
+        "status": 200
+      },
+      {
+        "name": "Apple Captive",
+        "url": "http://captive.apple.com/hotspot-detect.html",
+        "expect": "Success",
+        "status": 200
+      }
+    ]
+  },
+  "repair": {
+    "auto": true,
+    "manageHosts": true,
+    "adoptLegacyBlock": true,
+    "proactivePin": false,
+    "flushDns": true,
+    "allowWifiReconnect": true,
+    "allowAdapterRestart": false,
+    "allowDhcpRenew": true,
+    "restoreOnCleanExit": true,
+    "actionCooldownSec": 180,
+    "maxRecoveryAttemptsPerHour": 6,
+    "backoffMaxSec": 1800,
+    "postActionCheckSec": 8
+  },
+  "credentials": {
+    "mode": "auto",
+    "dshCredentialsPath": null,
+    "allowAccountTokenProbe": false
+  },
+  "privacy": {
+    "includeHostname": false
+  },
+  "reports": {
+    "keep": 20
+  }
+}
