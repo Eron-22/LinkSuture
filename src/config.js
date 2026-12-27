@@ -33,11 +33,27 @@ function defaultCredentialStore() {
 function validateConfig(cfg) {
   if (!/^[a-zA-Z0-9.-]+$/.test(cfg.targetHost)) throw new Error('targetHost 不是合法主机名');
   if (!Number.isInteger(cfg.port) || cfg.port < 1 || cfg.port > 65535) throw new Error('port 必须在 1..65535');
-  for (const key of ['intervalSec', 'probeTimeoutMs', 'failureThreshold']) {
+  for (const key of ['intervalSec', 'retrySec', 'probeTimeoutMs', 'failureThreshold']) {
     if (!Number.isFinite(cfg[key]) || cfg[key] <= 0) throw new Error(`${key} 必须为正数`);
   }
   cfg.intervalSec = Math.max(10, cfg.intervalSec);
+  cfg.retrySec = Math.max(1, Number(cfg.retrySec) || 15);
   cfg.failureThreshold = Math.max(1, Math.floor(cfg.failureThreshold));
+  // Keep scoring parameters inside useful bounds even if a user config has
+  // missing, negative, or unusually large values.
+  const r = cfg.reliability = { ...(cfg.reliability || {}) };
+  const ratio = (key, fallback) => {
+    const value = typeof r[key] === 'number' ? r[key] : Number.NaN;
+    r[key] = Number.isFinite(value) ? Math.min(1, Math.max(0.01, value)) : fallback;
+  };
+  ratio('alphaSuccess', 0.25);
+  ratio('alphaFailure', 0.30);
+  r.minSamples = Math.max(1, Math.floor(Number(r.minSamples) || 3));
+  ratio('reliableScore', 0.70);
+  const finiteNumber = (value, fallback) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
+  r.unreliableScore = Math.min(r.reliableScore - 0.01, Math.max(0, finiteNumber(r.unreliableScore, 0.50)));
+  r.switchMargin = Math.min(1, Math.max(0, finiteNumber(r.switchMargin, 0.08)));
+  r.cooldownSec = Math.max(0, finiteNumber(r.cooldownSec, 180));
   cfg.candidates.max = Math.max(1, Math.floor(cfg.candidates.max));
   cfg.repair = cfg.repair || {};
   cfg.repair.actionCooldownSec = Math.max(10, Number(cfg.repair.actionCooldownSec) || 180);

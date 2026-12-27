@@ -34,3 +34,27 @@
 ## 删除数据
 
 停止守护并运行 `LinkSuture.cmd rollback` 恢复 hosts，然后退出并删除整个 `%LOCALAPPDATA%\LinkSuture` 目录即可移除状态、备份、日志和报告。删除前请确认不再需要回滚。旧版本 `NetRescue` 的数据目录 `%LOCALAPPDATA%\NetRescue` 可在确认迁移/回滚完成后手动移除。
+
+---
+
+## Privacy (English)
+
+### Local data only
+
+Runtime data defaults to `%LOCALAPPDATA%\LinkSuture\data` and can be redirected with `LINKSUTURE_DATA_DIR`. It contains optional private `config.json`, `state.json` (candidate health, guard/hosts baseline, bounded recovery history), `backups/` (original and pre-edit hosts snapshots for rollback), rotating `logs/linksuture.log` (may include local paths/interfaces), and `reports/` (redacted HTML/JSON, at most 20 retained, plus a verdict summary). Nothing is uploaded to a LinkSuture server; the project has none. Treat runtime files as private and remove secrets or personal details before sharing.
+
+### Redaction in saved reports
+
+By default saved reports hide host name, Windows user/workspace paths, process IDs and full command lines, SSIDs/profiles, private IPv4 addresses, gateway/routes/DNS servers, adapter counters, established DSH connection endpoints, and portal query strings/fragments. System version, public DNS answers, candidate node IPs, HTTP statuses, latency, advice, and action results remain for troubleshooting. `privacy.includeHostname=true` turns off save-time redaction; use only when the destination is trusted.
+
+### Network requests and credentials
+
+Diagnostics make minimal requests to system DNS, configured public DNS resolvers (AliDNS, DNSPod, 114DNS by default), credential-free portal probes (Microsoft NCSI, Apple Captive), and candidate API endpoints over TLS. Disable `portal.enabled` or clear `portal.probes` to stop portal probes. API keys come only from `DEEPSEEK_API_KEY` or the local DSH store as configured and are kept in memory only. Private account-token probing is off by default and requires explicit private configuration plus the compatibility mode. LinkSuture does not read browser cookies or fill/save/submit portal passwords or verification codes.
+
+### DSH plugin
+
+`linksuture-dsh` reads only whitelisted status fields from the local LinkSuture state/report and non-secret retry fields from the DSH profile's `cordis.patch.yml` through its Host. It does not return API keys, tokens, cookies, SSIDs, hostname, or command lines. The browser receives that same-origin JSON; it uses no cookies, localStorage, telemetry, or external assets. Removing the DSH plugin deletes only the plugin files; remove `%LOCALAPPDATA%\LinkSuture` separately as described above.
+
+### Deletion
+
+Stop the guard, run `LinkSuture.cmd rollback` to restore hosts, exit, then delete `%LOCALAPPDATA%\LinkSuture`. Confirm rollback is no longer needed first. Do not delete the folder while a guard is still running. The experimental `NetRescue` data folder may be removed after migration/rollback is confirmed.

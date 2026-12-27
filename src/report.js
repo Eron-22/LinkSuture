@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ensureDir, writeJsonAtomic, appendJsonl, localTime } = require('./util');
 const { version: VERSION } = require('../package.json');
+const { profileOf, isCoolingDown } = require('./reliability');
 
 const VERDICT_LABEL = {
   healthy_no_override: '当前健康，无需改动',
@@ -11,6 +12,7 @@ const VERDICT_LABEL = {
   healthy_pinned: '当前固定节点健康',
   dns_selects_bad_node: 'DNS 轮询到不健康节点',
   pinned_node_unhealthy: '当前节点失效，自动切换',
+  no_reliable_alternative: '备选节点不稳定，暂不切换',
   pinned_probe_failed: '固定节点探测失败，继续观察',
   system_dns_failed: '系统 DNS 没给出可用答案',
   legacy_override_adoption: '接管旧脚本的静态 hosts',
@@ -52,6 +54,13 @@ function humanCandidateStatus(c, threshold) {
   if (kind === 'auth_error') return '凭据被拒';
   if (kind === 'config_error') return '响应异常';
   return '未知';
+}
+
+function reliabilityOf(candidate, cfg, now = Date.now()) {
+  return {
+    ...profileOf(candidate.stats || {}, cfg.reliability),
+    coolingDown: isCoolingDown(candidate.stats, now),
+  };
 }
 
 /**
@@ -146,6 +155,7 @@ function renderText(report, cfg, { color = false } = {}) {
   const out = [];
   out.push(c('1;36', `LinkSuture ${VERSION} · 校园网与网络间歇故障诊断`));
   out.push(`时间：${localTime(report.generatedAt)}    命令：${report.command}${report.dryRun ? '（演练，不改动）' : ''}`);
+  out.push(`巡检节奏：健康时每 ${report.schedule?.intervalSec ?? cfg.intervalSec} 秒 · 连接失败/切换后每 ${report.schedule?.retrySec ?? cfg.retrySec} 秒复测`);
   out.push('');
   out.push(c('1', `结论：${VERDICT_LABEL[report.verdict] || report.verdict}`));
   out.push(report.summary);
@@ -183,6 +193,8 @@ function renderText(report, cfg, { color = false } = {}) {
       const response = r.status ? `HTTP ${r.status}` : (r.error || '—');
       const latency = r.ms != null ? `${r.ms}ms ` : '';
       out.push(`  ${padVisible(x.ip, 17)}${padVisible(stat, 10)}${padVisible(latency + response, 20)}${(x.sources || []).map((s) => s.name).join(' + ')}`);
+      const rel = reliabilityOf(x, cfg);
+      out.push(`    可靠性 ${Math.round(rel.score * 100)}%（${rel.label}，${rel.samples} 个样本${rel.coolingDown ? '，失败冷却中' : ''}）`);
       if (r.detail && stat !== '健康') out.push(`    └ ${r.detail}`);
     }
   }
@@ -295,12 +307,14 @@ function htmlShell(report, cfg) {
   const probeRows = candidates.map((x) => {
     const r = x.result || {};
     const stat = humanCandidateStatus(x, cfg.failureThreshold);
+    const rel = reliabilityOf(x, cfg);
+    const relTone = rel.coolingDown ? 'warn' : rel.tone;
     const kind = stat === '健康' ? 'ok' : ['待确认', '未验证'].includes(stat) ? 'warn' : 'bad';
     const ms = Number(r.ms);
     const width = Number.isFinite(ms) ? Math.max(4, Math.min(100, Math.round((ms / maxMs) * 100))) : 0;
-    return `<tr><td><span class="ip-dot ${kind}"></span><code>${esc(x.ip)}</code></td><td>${badge(stat, kind)}</td><td>${r.status ? 'HTTP ' + esc(r.status) : esc(r.error || '—')}</td><td><div class="latency"><span>${Number.isFinite(ms) ? esc(Math.round(ms)) + ' ms' : '—'}</span><i><em class="${kind}" style="width:${width}%"></em></i></div></td><td class="detail-cell">${esc(r.detail || '')}</td><td>${esc((x.sources || []).map((s) => s.name).join(' + '))}</td><td class="num">${esc(x.stats?.successes ?? 0)} <span>/</span> ${esc(x.stats?.failures ?? 0)} <span>/</span> ${esc(x.stats?.consecutiveFailures ?? 0)}</td></tr>`;
+    return `<tr><td><span class="ip-dot ${kind}"></span><code>${esc(x.ip)}</code></td><td>${badge(stat, kind)}</td><td>${badge(rel.label, relTone)}${rel.coolingDown ? ' ' + badge('冷却', 'warn') : ''}<div class="fine">${Math.round(rel.score * 100)}% · ${esc(rel.samples)} 个样本</div></td><td>${r.status ? 'HTTP ' + esc(r.status) : esc(r.error || '—')}</td><td><div class="latency"><span>${Number.isFinite(ms) ? esc(Math.round(ms)) + ' ms' : '—'}</span><i><em class="${kind}" style="width:${width}%"></em></i></div></td><td class="detail-cell">${esc(r.detail || '')}</td><td>${esc((x.sources || []).map((s) => s.name).join(' + '))}</td><td class="num">${esc(x.stats?.successes ?? 0)} <span>/</span> ${esc(x.stats?.failures ?? 0)} <span>/</span> ${esc(x.stats?.consecutiveFailures ?? 0)}</td></tr>`;
   }).join('');
-  const nodeTable = probeRows ? `<div class="card table-card"><table><thead><tr><th>节点</th><th>健康判定</th><th>响应</th><th>耗时</th><th>说明</th><th>发现来源</th><th>成功 / 失败 / 连败</th></tr></thead><tbody>${probeRows}</tbody></table></div>` : `<div class="empty-state"><span>∅</span><h3>本轮未探测 API 节点</h3><p>本地链路或认证尚未通过，程序不把这种情况误判为某个 DeepSeek 节点故障，也不会修改 hosts。</p></div>`;
+  const nodeTable = probeRows ? `<div class="card table-card"><table><thead><tr><th>节点</th><th>健康判定</th><th>可靠性</th><th>响应</th><th>耗时</th><th>说明</th><th>发现来源</th><th>成功 / 失败 / 连败</th></tr></thead><tbody>${probeRows}</tbody></table></div>` : `<div class="empty-state"><span>∅</span><h3>本轮未探测 API 节点</h3><p>本地链路或认证尚未通过，程序不把这种情况误判为某个 DeepSeek 节点故障，也不会修改 hosts。</p></div>`;
 
   const dnsRows = (report.dns?.sources || []).map((s) => `<tr><td><strong>${esc(s.name)}</strong></td><td><code>${esc(s.server)}</code></td><td>${s.ok ? badge('解析成功', 'ok') : badge('解析失败', 'bad')}</td><td>${s.ok ? `<div class="ip-list">${(s.ips || []).map((ip) => `<code>${esc(ip)}</code>`).join('') || '<span class="muted">空答案</span>'}</div>` : esc(s.error || '失败')}</td></tr>`).join('');
   const effective = (report.dns?.effective || []).map((ip) => `<code>${esc(ip)}</code>`).join('');
@@ -356,7 +370,7 @@ footer{margin-top:32px;padding-top:17px;border-top:1px solid var(--line);display
 
 <section class="hero ${esc(topTone)}" aria-label="诊断结论">
 <div class="hero-top"><div><span class="eyebrow">DIAGNOSIS / ${esc(report.verdict)}</span><div class="hero-pills"><span class="pill">${esc(heroPill)}</span><span class="pill dark">${esc(generated)}</span></div><h1>${esc(label)}</h1><p class="summary">${esc(report.summary)}</p></div><div class="status-orb" aria-hidden="true">${topTone === 'good' ? '✓' : topTone === 'danger' ? '!' : '↗'}</div></div>
-<div class="hero-foot"><span>真实探测 <b>${esc(report.probe?.mode || '未知')}</b></span><span>策略 <b>${esc(report.probe?.strategy || '未知')}</b></span><span>耗时 <b>${esc(report.elapsedMs ?? '—')} ms</b></span><span>${hostMeta}</span><span>Node <b>${esc(report.hostInfo?.node || '—')}</b></span></div>
+<div class="hero-foot"><span>真实探测 <b>${esc(report.probe?.mode || '未知')}</b></span><span>策略 <b>${esc(report.probe?.strategy || '未知')}</b></span><span>巡检节奏 <b>${esc(report.schedule?.intervalSec ?? cfg.intervalSec)}s / 失败 ${esc(report.schedule?.retrySec ?? cfg.retrySec)}s 复测</b></span><span>耗时 <b>${esc(report.elapsedMs ?? '—')} ms</b></span><span>${hostMeta}</span><span>Node <b>${esc(report.hostInfo?.node || '—')}</b></span></div>
 </section>
 
 <div class="metrics">
@@ -377,7 +391,7 @@ ${degradedNote}
 <div class="card panel"><span class="eyebrow">CAPTIVE PORTAL CHECK</span><h3>${esc(PORTAL_LABEL[portal.state] || '认证门户检查')}</h3><p class="muted" style="font-size:12px;margin:0 0 4px">${esc(portal.summary || '')}</p><div class="probe-list">${portalProbeRows || '<p class="fine">本次没有可展示的无凭据探针结果。</p>'}</div></div>
 </div></section>
 
-<section><div class="section-head"><h2>逐节点真实探测</h2><p>只有鉴权真实成功才算「健康」；仅 401 / 仅能连通入口不会触发切换</p></div>${nodeTable}</section>
+<section><div class="section-head"><h2>逐节点真实探测</h2><p>只有鉴权真实成功才算「健康」；可靠性综合历史成功/失败，失败节点短暂冷却，避免在抖动节点间来回切换</p></div>${nodeTable}</section>
 
 <section><div class="section-head"><h2>DNS：同一个域名可能得到不同节点</h2><p>系统解析绕过 hosts 单独查询；下面才是各解析器的回答</p></div><div class="card table-card"><table><thead><tr><th>解析器</th><th>服务器</th><th>结果</th><th>A 记录</th></tr></thead><tbody>${dnsRows || '<tr><td colspan="4">没有 DNS 结果</td></tr>'}</tbody></table></div><div class="dns-foot">本机实际解析（受 hosts 影响）：${effective || '<span>—</span>'}</div></section>
 
@@ -419,4 +433,4 @@ function saveReport(cfg, report) {
   return { json: cfg.paths.latestJson, html: cfg.paths.latestHtml, archive };
 }
 
-module.exports = { VERDICT_LABEL, PORTAL_LABEL, esc, renderText, renderHtml, saveReport, humanCandidateStatus, sanitizeReport };
+module.exports = { VERDICT_LABEL, PORTAL_LABEL, esc, renderText, renderHtml, saveReport, humanCandidateStatus, reliabilityOf, sanitizeReport };

@@ -18,3 +18,15 @@
 ## 依赖与供应链
 
 运行时仅有 Node.js 内置模块与仓库内代码，无第三方 npm 包、无外部字体/图片。CI 仅运行测试。请只从可信来源获取 Node.js，并在发布前运行完整测试与秘密扫描。
+
+---
+
+## Security (English)
+
+- **Scope.** LinkSuture is a local tool with no project-operated server or telemetry. It is not affiliated with or endorsed by DeepSeek, DSH, Microsoft, Apple, schools, or carriers. Use it only on Windows devices and networks you own or are authorized to administer, subject to applicable terms and law.
+- **Privilege and recovery.** `diagnose` is read-only. `repair` and `guard` may edit the system hosts file and therefore need Administrator. Preview with `repair --dry-run`; backups are kept and `rollback` restores them. The guard removes only its marked section and preserves unrelated edits.
+- **No security bypass.** The tool does not disable security products or TLS verification, bypass captive portals or payment, or fill in school/carrier passwords or codes. `portal --open` is explicit and opens only a validated entry.
+- **Credentials and network destinations.** Credential data is sent only to `api.deepseek.com` over normal TLS without following redirects. Public defaults read only API keys from the environment or the local DSH store. Private account-token compatibility probing is disabled by default and needs explicit private configuration; it is not an official public API. Never put real keys, tokens, unredacted reports, or private logs in a public issue.
+- **Reporting.** Prefer the repository host's private vulnerability-reporting channel. Until one is configured, open a minimal reproduction request containing no sensitive detail. Reports and runtime data are private; verify redaction before sharing. Runtime locations and file contents are described in [PRIVACY.md](PRIVACY.md).
+- **DSH plugin.** `linksuture-dsh` exposes only authenticated same-origin `GET`/`HEAD /linksuture/status`; write methods return 405. It accepts no filesystem paths, credentials, or commands from the client and does not alter DSH settings. The browser client loads no external assets and stores no cookies/localStorage.
+- **Supply chain.** Runtime code is Node.js built-ins plus repository files, with no third-party npm packages, remote fonts, or images. Install Node.js from a trusted source and run the full tests and secret scan before release. MIT license; no warranty.

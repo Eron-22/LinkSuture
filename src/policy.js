@@ -1,6 +1,7 @@
 'use strict';
 
 const { canAttemptRecovery, cooldownRemainingMs } = require('./recovery');
+const reliability = require('./reliability');
 
 const VERIFIED_KINDS = new Set(['healthy', 'degraded']);
 
@@ -19,6 +20,30 @@ function pickHealthy(list) {
     (a.priority ?? 9) - (b.priority ?? 9) ||
     (a.result?.ms ?? 999999) - (b.result?.ms ?? 999999) ||
     String(a.ip).localeCompare(String(b.ip)))[0];
+}
+
+/**
+ * Pick a replacement using remembered health, not just this round's latency.
+ * Only a node with enough history, a reliable EWMA score, and no active
+ * failure cooldown is eligible. A replacement must also beat the node it is
+ * replacing by switchMargin. This keeps an intermittent but usable pinned
+ * node in place while it is healthy, and never promotes an unproven or
+ * flapping candidate just because its latest probe was fast.
+ */
+function chooseByReliability(pinnedCand, healthy, cfg, now = Date.now()) {
+  const policy = reliability.policyOf(cfg.reliability);
+  const ranked = healthy
+    .filter((c) => reliability.levelOf(c.stats, policy) === 'reliable' && !reliability.isCoolingDown(c.stats, now))
+    .map((c) => ({ c, level: reliability.levelOf(c.stats, policy), score: reliability.scoreOf(c.stats, policy) }))
+    .sort((a, b) =>
+      b.score - a.score ||
+      (a.c.priority ?? 9) - (b.c.priority ?? 9) ||
+      (a.c.result?.ms ?? 999999) - (b.c.result?.ms ?? 999999) ||
+      String(a.c.ip).localeCompare(String(b.c.ip)));
+  if (!ranked.length) return null;
+  const top = ranked[0];
+  if (pinnedCand && top.score < reliability.scoreOf(pinnedCand.stats, policy) + policy.switchMargin) return null;
+  return top.c;
 }
 
 function baseSuggestions() {
@@ -66,7 +91,10 @@ function adviceFor(verdict) {
       { title: '当前调用仍报错时', text: '应用可能还复用着旧节点的长连接。停止连续重发，等下一次重试/重新发起；必要时在安全时重启客户端，但这会中断正在进行的调用。' },
     ],
     pinned_node_unhealthy: [
-      { title: '节点健康会变化', text: '之前健康的节点也可能临时变差。程序会连续探测确认后自动切到当前最快的健康候选，不依赖一个永久固定的 IP。' },
+      { title: '节点健康会变化', text: '之前健康的节点也可能临时变差。程序会连续探测，结合历史可靠性选择稳定的健康候选，并让刚失败的节点短暂冷却，不依赖一个永久固定的 IP。' },
+    ],
+    no_reliable_alternative: [
+      { title: '备选节点不可靠，暂不切换', text: '近期反复失败和刚失败的节点会进入短暂冷却，可靠性不足的节点不会被选作替代，以免在两个抖动节点之间来回切换。守护保留现映射，15 秒后复测；已断开的请求不会迁移。' },
     ],
     system_dns_failed: [
       { title: 'DNS 没有给出可用答案', text: '系统 DNS 查询失败或没有 A 记录，但备用解析器找到并验证了健康节点；程序会临时固定该节点以先恢复连接。' },
@@ -166,8 +194,9 @@ function evaluate(obs, state, cfg) {
     return { verdict, summary, actions, notes, suggestions: adviceFor(verdict), pinned, healthyIp: null };
   }
 
-  const best = pickHealthy(healthy);
   const pinnedCand = pinned ? cands.find((c) => c.ip === pinned) : null;
+  const best = chooseByReliability(null, healthy, cfg, now);
+  const replacement = chooseByReliability(pinnedCand?.status === 'bad' ? pinnedCand : null, healthy, cfg, now);
   const systemCands = cands.filter((c) => c.priority === 0);
   const systemBad = systemCands.filter((c) => c.bad);
 
@@ -185,31 +214,56 @@ function evaluate(obs, state, cfg) {
     verdict = pinnedCand.healthy ? 'healthy_pinned' : 'pinned_node_unhealthy';
     summary = `当前固定的 ${pinned} 本轮失败（${pinnedCand.result?.detail || pinnedCand.result?.kind}），但还没达到连续 ${threshold} 次的切换阈值；先观察一轮，避免被偶发抖动导致频繁切换。`;
   } else if (pinned && pinnedCand?.status === 'bad') {
-    verdict = 'pinned_node_unhealthy';
-    summary = `当前固定节点 ${pinned} 连续 ${pinnedCand.stats.consecutiveFailures} 次失败，而 ${best.ip} 等健康候选可用；自动切换到 ${best.ip}。`;
-    planPin(best.ip, `固定节点 ${pinned} 连续失败`);
+    if (replacement) {
+      verdict = 'pinned_node_unhealthy';
+      const r = reliability.profileOf(replacement.stats, cfg.reliability);
+      summary = `当前固定节点 ${pinned} 连续 ${pinnedCand.stats.consecutiveFailures} 次失败；${replacement.ip} 本轮健康且可靠性评分 ${r.score.toFixed(2)}（${r.label}），自动切换过去。`;
+      planPin(replacement.ip, `固定节点 ${pinned} 连续失败；替代节点可靠性 ${r.score.toFixed(2)}`);
+    } else {
+      verdict = 'no_reliable_alternative';
+      summary = `当前固定节点 ${pinned} 连续 ${pinnedCand.stats.consecutiveFailures} 次失败，但其余健康候选均不可靠、样本不足或刚失败仍在冷却；为避免来回跳节点，暂保留现映射，稍后复测。`;
+      notes.push('防抖策略：不可靠或冷却中的节点不会被选作替代；冷却期和观察间隔结束后会重新评估。');
+    }
   } else if (!pinned && legacy) {
-    if (cfg.repair.adoptLegacyBlock) {
+    if (cfg.repair.adoptLegacyBlock && best) {
       verdict = 'legacy_override_adoption';
       summary = `检测到旧脚本留下/正在使用的静态 hosts 段（${(obs.hosts.legacyIps || []).join(', ') || '无 IP'}）；它不按真实健康切换。将先备份原 hosts，再接管为由认证健康检查驱动的映射 ${best.ip}。`;
       // If the old block already has exactly our chosen healthy IP, still adopt it into the managed format.
       planPin(best.ip, '接管旧版静态 hosts 映射');
+    } else if (cfg.repair.adoptLegacyBlock) {
+      verdict = 'no_reliable_alternative';
+      summary = '检测到旧脚本的静态 hosts 段，但本轮健康候选的可靠性不足或仍在冷却；暂不接管，稍后复测以免固定到另一个抖动节点。';
     } else {
       verdict = 'healthy_no_override';
       summary = '真实节点检查通过；但旧脚本的 hosts 段仍存在，且配置要求不改写它。';
     }
   } else if (!pinned && systemBad.length > 0) {
-    verdict = 'dns_selects_bad_node';
-    summary = `系统 DNS 返回的 ${systemBad.map((c) => c.ip).join('、')} 未通过真实健康检查；另有 ${best.ip} 等健康候选。自动把目标域名暂时固定到 ${best.ip}，避开坏节点。`;
-    planPin(best.ip, '系统 DNS 答案中包含不健康节点');
+    if (best) {
+      verdict = 'dns_selects_bad_node';
+      summary = `系统 DNS 返回的 ${systemBad.map((c) => c.ip).join('、')} 未通过真实健康检查；${best.ip} 健康且可靠性足够。自动把目标域名暂时固定到 ${best.ip}，避开坏节点。`;
+      planPin(best.ip, '系统 DNS 答案中包含不健康节点');
+    } else {
+      verdict = 'no_reliable_alternative';
+      summary = '系统 DNS 返回了不健康节点，但其余候选也不可靠或正处于失败冷却期；暂不改写 hosts，防止从一组抖动节点跳到另一组。';
+    }
   } else if (!pinned && obs.dns && (!obs.dns.system?.ok || (obs.dns.system?.ips || []).length === 0)) {
-    verdict = 'system_dns_failed';
-    summary = `系统 DNS 没有给出可用 A 记录（${obs.dns.system?.error || '空答案'}）；备用解析器发现了健康节点 ${best.ip}，将临时固定该节点先恢复连接。`;
-    planPin(best.ip, '系统 DNS 解析失败，备用解析器找到健康节点');
+    if (best) {
+      verdict = 'system_dns_failed';
+      summary = `系统 DNS 没有给出可用 A 记录（${obs.dns.system?.error || '空答案'}）；备用解析器发现了健康且足够可靠的节点 ${best.ip}，将临时固定该节点先恢复连接。`;
+      planPin(best.ip, '系统 DNS 解析失败，备用解析器找到可靠健康节点');
+    } else {
+      verdict = 'no_reliable_alternative';
+      summary = '系统 DNS 没有给出可用 A 记录，备用候选虽有一个健康回答，但可靠性不足或刚经历失败；暂不固定，稍后复测。';
+    }
   } else if (!pinned && cfg.repair.proactivePin) {
-    verdict = 'proactive_pin';
-    summary = `当前系统 DNS 的已验证节点都健康；配置启用了 proactivePin，主动固定到延迟较低的 ${best.ip} 并持续检查。`;
-    planPin(best.ip, '按配置主动稳定到最佳健康节点');
+    if (best) {
+      verdict = 'proactive_pin';
+      summary = `当前系统 DNS 的已验证节点都健康；配置启用了 proactivePin，主动固定到可靠性较高的 ${best.ip} 并持续检查。`;
+      planPin(best.ip, '按配置主动稳定到可靠健康节点');
+    } else {
+      verdict = 'no_reliable_alternative';
+      summary = '已启用 proactivePin，但健康候选的可靠性不足或仍在冷却；暂不固定，避免锁到一个会抖动的节点。';
+    }
   } else {
     verdict = 'healthy_no_override';
     summary = `系统 DNS 当前返回且已验证的节点均健康；未改 hosts。其他非系统候选中有 ${bad.length} 个不健康节点，但它们当前不在系统 DNS 答案里，程序继续观察。`;
@@ -219,7 +273,8 @@ function evaluate(obs, state, cfg) {
     notes.push('manageHosts=false：只给出诊断，不写入 hosts。');
     actions.length = 0;
   }
-  return { verdict, summary, actions, notes, suggestions: adviceFor(verdict), pinned, healthyIp: best.ip };
+  const chosen = pinned ? replacement : best;
+  return { verdict, summary, actions, notes, suggestions: adviceFor(verdict), pinned, healthyIp: chosen?.ip || null };
 }
 
 function addLocalActions(actions, obs, state, cfg, now, notes = []) {
@@ -269,4 +324,4 @@ function addLocalActions(actions, obs, state, cfg, now, notes = []) {
   }
 }
 
-module.exports = { evaluate, candidateView, pickHealthy, adviceFor, VERIFIED_KINDS };
+module.exports = { evaluate, candidateView, pickHealthy, chooseByReliability, adviceFor, VERIFIED_KINDS };

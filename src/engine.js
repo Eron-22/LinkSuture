@@ -8,6 +8,7 @@ const { loadCredentials } = require('./credentials');
 const { detectCaptivePortal } = require('./portal');
 const recovery = require('./recovery');
 const { evaluate } = require('./policy');
+const { applyReliability } = require('./reliability');
 const hosts = require('./hosts');
 const system = require('./system');
 const { ensureDir, readJson, writeJsonAtomic, appendJsonl, nowIso, redact, sha256 } = require('./util');
@@ -75,7 +76,7 @@ async function mapLimit(items, limit, fn) {
   return out;
 }
 
-function updateCandidateStats(prev, ip, result, now) {
+function updateCandidateStats(prev, ip, result, now, reliabilityPolicy) {
   const old = prev.candidates[ip] || { firstSeen: now, successes: 0, failures: 0, consecutiveFailures: 0, consecutiveSuccesses: 0 };
   const next = { ...old, lastSeen: now, lastKind: result.kind, lastStatus: result.status ?? null, lastMs: result.ms ?? null, lastDetail: result.detail || result.error || '', lastCheckedAt: result.checkedAt };
   if (result.kind === 'healthy') {
@@ -87,6 +88,7 @@ function updateCandidateStats(prev, ip, result, now) {
     next.consecutiveFailures++;
     next.consecutiveSuccesses = 0;
   }
+  applyReliability(old, next, result.kind, now, reliabilityPolicy);
   // Unverified/auth errors keep prior counters but are never treated as a
   // healthy result or as proof that the node is down.
   return next;
@@ -134,7 +136,7 @@ async function gather(cfg, state, { includeConnections = false, persistStats = f
     const result = results[i] && results[i].kind
       ? results[i]
       : { ip: c.ip, kind: 'unverified', error: results[i]?.error || 'probe failed', detail: '探测程序内部错误', checkedAt: nowIso(), verified: false };
-    statsCopy.candidates[c.ip] = updateCandidateStats(statsCopy, c.ip, result, now);
+    statsCopy.candidates[c.ip] = updateCandidateStats(statsCopy, c.ip, result, now, cfg.reliability);
     return { ...c, result, stats: statsCopy.candidates[c.ip] };
   });
   const conflicts = system.findConflictingProcesses();
@@ -248,6 +250,21 @@ function reportPortal(portal) {
   return safePortal;
 }
 
+// A failed or repaired connection gets a quick independent confirmation.
+// Stable operation stays on the slower regular inspection cadence.
+const FAST_RETRY_VERDICTS = new Set([
+  'dns_selects_bad_node', 'pinned_node_unhealthy', 'pinned_probe_failed',
+  'no_reliable_alternative', 'system_dns_failed', 'local_network_down',
+  'dhcp_lease_issue', 'captive_portal', 'upstream_or_path_outage',
+]);
+
+function nextCheck(cfg, verdict, { failedAction = false } = {}) {
+  const fast = FAST_RETRY_VERDICTS.has(verdict) || failedAction;
+  const intervalSec = Math.max(10, Number(cfg.intervalSec) || 30);
+  const retrySec = Math.max(1, Number(cfg.retrySec) || 15);
+  return { ms: (fast ? retrySec : intervalSec) * 1000, reason: fast ? 'retry_after_failure' : 'regular_interval', waitSec: fast ? retrySec : intervalSec, intervalSec, retrySec };
+}
+
 async function runOnce(cfg, command, options = {}) {
   const state = loadState(cfg);
   const dryRun = !!options.dryRun;
@@ -292,6 +309,9 @@ async function runOnce(cfg, command, options = {}) {
     state.lastVerdict = after.verdict;
   }
   if (persistStats) saveState(cfg, state);
+  const finalVerdict = verification ? verification.verdict : decision.verdict;
+  const failedAction = actionResults.some((r) => r.ok === false && r.type === 'pin_hosts');
+  const wait = nextCheck(cfg, finalVerdict, { failedAction });
   const report = {
     schema: 2, app: 'LinkSuture', version: VERSION,
     id: `${Date.now()}-${process.pid}`,
@@ -310,7 +330,13 @@ async function runOnce(cfg, command, options = {}) {
     conflicts: gathered.obs.conflicts,
     dshConnections: gathered.connections,
     verification,
-    nextCheckMs: attemptedLocal ? Math.max(1000, Number(cfg.repair.postActionCheckSec) || 0) * 1000 : null,
+    nextCheckMs: wait.ms,
+    schedule: {
+      intervalSec: wait.intervalSec,
+      retrySec: wait.retrySec,
+      waitSec: wait.waitSec,
+      reason: wait.reason,
+    },
     state: {
       pinnedIp: state.pinnedIp, adoptedLegacy: state.adoptedLegacy, baselineCaptured: !!state.baseline,
       wifiProfile: state.wifiProfile?.name || null,
@@ -386,4 +412,4 @@ function releaseLock(cfg) {
   } catch {}
 }
 
-module.exports = { defaultState, loadState, saveState, logEvent, updateCandidateStats, mapLimit, gather, executeActions, runOnce, rollbackHosts, acquireLock, releaseLock };
+module.exports = { defaultState, loadState, saveState, logEvent, updateCandidateStats, mapLimit, gather, executeActions, runOnce, rollbackHosts, acquireLock, releaseLock, nextCheck, FAST_RETRY_VERDICTS };

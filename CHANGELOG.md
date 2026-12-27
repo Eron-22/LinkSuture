@@ -1,30 +1,22 @@
-# 更新记录
+# Changelog / 更新记录
 
-## 2.1.0 — 2026-12-27
+## 0.1.0 — 2026-12-27
 
-### 新体验
+First public preview. Supersedes the internal prototype drafts. / 首个公开预览版，取代内部实验稿。
 
-- 诊断报告升级为深色玻璃拟态单页：结论与五段链路、无线信号环、真实节点延迟条、DNS 多答案、恢复动作时间线与建议卡，适配窄屏/打印/减动效。
-- 纯 Node.js 标准库、原创内联 SVG、原创文案，无外部字体、图片或第三方运行时依赖。
+### Added / 新增
 
-### 安全与隐私
+- `linksuture-dsh@0.1.0`: read-only DSH Web status card and Host route `GET /linksuture/status`; bilingual Chinese/English UI; no credentials or write actions. / 只读 DSH 插件、双语界面与同源路由。
+- Node reliability model and tests: EWMA (success α=0.25, failure α=0.30), min 3 samples, reliable ≥0.70, unreliable <0.50, switch margin 0.08, cooldown 180 s. / 节点可靠性模型与防抖测试。
+- Bilingual concise README, plugin guide, implementation notes, security/privacy statements; release scripts and SHA-256 checksums. / 中英简明文档、发布脚本与校验和。
 
-- 项目从实验名 NetRescue 更名为 LinkSuture，图形界面、运行时数据、日志、环境变量与 hosts 管理标记统一更新。
-- CLI 覆盖配置后再次校验，凭据加载与探测层重复强制 `api.deepseek.com` 白名单。
-- 私有消息接口的账号令牌默认关闭；需私有配置同时开启兼容开关和对应模式，CLI 单独指定不再能启用。
-- 保存的 HTML/JSON 报告默认剥离主机名、Wi-Fi 标识、网关、内网拓扑、进程命令行与 DSH 套接字明细；原始门户 URL 不落盘。
-- 门户不再自动打开；`portal --open` 是每次运行显式确认，且日志不记录原始 URL。
-- 冲突进程观察不再收集完整命令行。
-- hosts 操作前备份、按标记管理、成功后校验、失败可见；回滚不覆盖备份后其他程序的修改。
-- 升级时可识别实验名 `DSH-NetRescue` 写下的 hosts 段并原位替换，不会与其并列追加；完整回滚备份保持可用。
+### Changed / 调整
 
-### 可靠性
+- Healthy diagnostics run every **30 s**; failed diagnostics or recovery attempts retry after **15 s**. / 健康巡检 30 秒，失败重试 15 秒。
+- Scheduling avoids pinning observing/unreliable nodes or bouncing between weak nodes; require a reliable healthy alternative with a score lead. / 避免在弱节点间反复切换。
+- DSH built-in DeepSeek providers (`llm-deepseek`, `llm-deepseek-account`): max retries **60**, max backoff **180 s**, stream-idle timeout **15 min**; existing initial backoff and jitter retained. / 延长两类内置 DeepSeek 提供方的重试与超时。
+- Public version number reset to semver **0.1.0** for the root tool and DSH bundle. / 版本号统一为 0.1.0。
 
-- 真实鉴权请求失败（包括 503）不会被当作健康；不健康或入口未验证时不改 hosts。
-- 本地恢复具备冷却、指数退避与每小时上限，动作后独立复测；回退恢复不再被自动打开的 Windows 守护脚本重复执行。
-- hosts 写入失败的异常会被捕获、记录并明确返回失败，不把异常当成功。
-- `npm test` 改为显式测试文件，覆盖原有 hosts/策略与新安全/门户/恢复/隐私测试；增加 Windows CI。
+### Kept / 保留
 
-## 2.0.0 — 2026-12-26
-
-- 首个内部实验版本：Windows 网卡、网关、门户、DNS 轮询、逐节点 API 健康探测与安全的 hosts 固定/接管/回滚；前身还有旧 deepseek-campus-fix 静态 hosts 脚本，已被本工具取代。
+- Zero third-party runtime dependencies, read-only diagnosis, redacted reports, real authenticated health checks, marked-only hosts management, backups and reversible rollback; no security bypass or credential output. / 零第三方运行时依赖、脱敏报告、真实鉴权、仅管理自有 hosts 段、可回滚。

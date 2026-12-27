@@ -1,9 +1,19 @@
 {
   "targetHost": "api.deepseek.com",
   "port": 443,
-  "intervalSec": 60,
+  "intervalSec": 30,
+  "retrySec": 15,
   "probeTimeoutMs": 8000,
   "failureThreshold": 2,
+  "reliability": {
+    "alphaSuccess": 0.25,
+    "alphaFailure": 0.30,
+    "minSamples": 3,
+    "reliableScore": 0.70,
+    "unreliableScore": 0.50,
+    "switchMargin": 0.08,
+    "cooldownSec": 180
+  },
   "logRetentionMb": 8,
   "dns": {
     "queryTimeoutMs": 2500,

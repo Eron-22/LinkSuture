@@ -31,7 +31,8 @@ const HELP = `LinkSuture ${VERSION} — 校园网 / Wi‑Fi 间歇故障诊断�
 
 选项：
   --config <文件>   使用额外的 JSON 配置（与 config.json 深度合并）
-  --interval <秒>   临时覆盖守护检测间隔（最小 10 秒）
+  --interval <秒>   常规巡检间隔：健康时默认 30 秒（最小 10 秒）
+  --retry <秒>      连接失败/切换后的复测间隔：默认 15 秒（最小 1 秒）
   --timeout <毫秒>  临时覆盖单节点真实请求超时
   --auth <模式>     api-key（默认，公开 API）| account-message（需另在私有配置设 allowAccountTokenProbe=true）| none
   --aggressive      本地恢复一次无效后允许尝试重启网卡（需要管理员；可能造成短暂断网）
@@ -55,7 +56,7 @@ const HELP = `LinkSuture ${VERSION} — 校园网 / Wi‑Fi 间歇故障诊断�
 
 function parseArgs(argv) {
   const flags = { _: [] };
-  const valueFlags = new Set(['--config', '--interval', '--timeout', '--auth', '--max-cycles']);
+  const valueFlags = new Set(['--config', '--interval', '--retry', '--timeout', '--auth', '--max-cycles']);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (valueFlags.has(a)) { flags[a.slice(2)] = argv[++i]; }
@@ -83,6 +84,11 @@ function configure(flags) {
     const n = Number(flags.interval);
     if (!Number.isFinite(n) || n <= 0) throw new Error('--interval 必须为正数');
     cfg.intervalSec = Math.max(10, n);
+  }
+  if (flags.retry) {
+    const n = Number(flags.retry);
+    if (!Number.isFinite(n) || n <= 0) throw new Error('--retry 必须为正数');
+    cfg.retrySec = Math.max(1, n);
   }
   if (flags.timeout) {
     const n = Number(flags.timeout);
@@ -166,26 +172,29 @@ async function commandGuard(cfg, flags) {
   process.on('SIGTERM', () => stop('SIGTERM'));
   const maxCycles = flags['max-cycles'] ? Math.max(1, Number(flags['max-cycles'])) : Infinity;
   let cycle = 0;
+  let waitMs = cfg.retrySec * 1000;
   try {
-    if (!flags.quiet && !flags.json) process.stdout.write(`LinkSuture 守护已启动 · 每 ${cfg.intervalSec}s 真实探测 · ${flags.dryRun ? '演练模式（不写入）' : '自动修复已启用'} · PID ${process.pid}\n按 Ctrl+C 停止。\n\n`);
-    engine.logEvent(cfg, 'info', 'guard_started', { pid: process.pid, intervalSec: cfg.intervalSec, dryRun: !!flags.dryRun, maxCycles: Number.isFinite(maxCycles) ? maxCycles : null });
+    if (!flags.quiet && !flags.json) process.stdout.write(`LinkSuture 守护已启动 · 健康时每 ${cfg.intervalSec}s 巡检 · 连接失败后 ${cfg.retrySec}s 复测 · ${flags.dryRun ? '演练模式（不写入）' : '自动修复已启用'} · PID ${process.pid}\n按 Ctrl+C 停止。\n\n`);
+    engine.logEvent(cfg, 'info', 'guard_started', { pid: process.pid, intervalSec: cfg.intervalSec, retrySec: cfg.retrySec, dryRun: !!flags.dryRun, maxCycles: Number.isFinite(maxCycles) ? maxCycles : null });
     while (!stopping && cycle < maxCycles) {
       cycle++;
       try {
         const result = await engine.runOnce(cfg, 'guard', { dryRun: !!flags.dryRun });
         const saved = saveReport(cfg, result.report);
+        waitMs = Number.isFinite(result.report.nextCheckMs) ? result.report.nextCheckMs : cfg.intervalSec * 1000;
         if (flags.json) process.stdout.write(JSON.stringify({ cycle, at: result.report.generatedAt, verdict: result.report.verdict, summary: result.report.summary, actions: result.report.actionResults, ok: !result.report.actionResults.some((a) => a.ok === false) }) + '\n');
         else if (flags.quiet) process.stdout.write(`${localTime(result.report.generatedAt)} [${result.report.verdict}] ${result.report.summary}${result.report.actionResults.length ? ' 动作：' + result.report.actionResults.map((a) => `${a.type}:${a.ok ? '成功' : '失败'}`).join(',') : ''}\n`);
         else printHuman(result.report, cfg, flags, saved);
-        engine.logEvent(cfg, 'info', 'cycle_complete', { command: 'guard', cycle, dryRun: !!flags.dryRun, verdict: result.report.verdict, actionCount: result.report.plannedActions.length, actions: result.report.actionResults.map((a) => ({ type: a.type, ok: a.ok, dryRun: !!a.dryRun })) });
+        engine.logEvent(cfg, 'info', 'cycle_complete', { command: 'guard', cycle, dryRun: !!flags.dryRun, verdict: result.report.verdict, actionCount: result.report.plannedActions.length, actions: result.report.actionResults.map((a) => ({ type: a.type, ok: a.ok, dryRun: !!a.dryRun })), nextCheckMs: waitMs });
       } catch (error) {
         exitCode = 1;
+        waitMs = cfg.retrySec * 1000;
         engine.logEvent(cfg, 'error', 'guard_cycle_failed', { error: redact(error.message) });
         process.stderr.write(`[LinkSuture] 本轮检测出错：${redact(error.message)}\n`);
       }
       if (stopping || cycle >= maxCycles) break;
       // Wake periodically so Ctrl+C is responsive even with long intervals.
-      const until = Date.now() + cfg.intervalSec * 1000;
+      const until = Date.now() + waitMs;
       while (!stopping && Date.now() < until) await sleep(Math.min(500, until - Date.now()));
     }
   } finally {
@@ -218,12 +227,18 @@ function commandStatus(cfg, flags) {
     targetHost: cfg.targetHost,
     hosts: { path: cfg.hostsPath, ...info },
     state: { pinnedIp: state.pinnedIp, adoptedLegacy: state.adoptedLegacy, baselineCaptured: !!state.baseline, runCount: state.runCount, lastVerdict: state.lastVerdict, lastActionAt: state.lastActionAt || null, wifiProfile: state.wifiProfile, recentActions: state.actionHistory.slice(0, 8) },
-    candidates: Object.entries(state.candidates || {}).map(([ip, s]) => ({ ip, lastKind: s.lastKind, lastStatus: s.lastStatus, lastMs: s.lastMs, successes: s.successes, failures: s.failures, consecutiveFailures: s.consecutiveFailures, lastSeen: s.lastSeen })),
+    candidates: Object.entries(state.candidates || {}).map(([ip, s]) => ({
+      ip, lastKind: s.lastKind, lastStatus: s.lastStatus, lastMs: s.lastMs,
+      successes: s.successes, failures: s.failures, consecutiveFailures: s.consecutiveFailures,
+      reliability: s.reliability, reliabilitySamples: s.reliabilitySamples,
+      avoidUntil: s.avoidUntil, lastSeen: s.lastSeen,
+    })),
     latestReport: latest ? { generatedAt: latest.generatedAt, verdict: latest.verdict, summary: latest.summary, html: cfg.paths.latestHtml } : null,
   };
   if (flags.json) { process.stdout.write(JSON.stringify(status, null, 2) + '\n'); return 0; }
   process.stdout.write(`LinkSuture 状态 · ${localTime()}\n`);
   process.stdout.write(`目标：${cfg.targetHost}:${cfg.port}\n`);
+  process.stdout.write(`巡检：健康时每 ${cfg.intervalSec} 秒 · 连接失败后每 ${cfg.retrySec} 秒复测\n`);
   process.stdout.write(`hosts：${info.error ? '读取失败 ' + info.error : `管理段 ${info.hasOwn ? info.ownIps.join(', ') : '未写入'}；旧脚本段 ${info.hasLegacy ? info.legacyIps.join(', ') : '不存在'}`}\n`);
   process.stdout.write(`状态：${state.lastVerdict ? (VERDICT_LABEL[state.lastVerdict] || state.lastVerdict) : '尚未运行过诊断'}；固定节点：${info.hasOwn ? info.ownIps.join(', ') : '无'}；可回滚原文：${state.baseline ? '有' : '无'}\n`);
   if (latest) process.stdout.write(`最近报告：${localTime(latest.generatedAt)} · ${latest.summary}\nHTML：${cfg.paths.latestHtml}\nJSON：${cfg.paths.latestJson}\n`);
