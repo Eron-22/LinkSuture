@@ -1,4 +1,4 @@
-# dsh-campus-api-fix-plugin 0.2.1
+# dsh-campus-api-fix-plugin 0.2.2
 
 [中文](#中文) · [English](#english) · [Root README](../../README.md) · [细节 / Details](docs/DETAIL.zh.md)
 
@@ -53,7 +53,7 @@
 # 在 DSH Campus API Fix 根目录
 npm test                         # 51 项，含守护设置、热加载、Host 路由、状态解析、界面与双语测试
 cd plugins\dsh-campus-api-fix-plugin
-npm pack                         # 生成 dsh-campus-api-fix-plugin-0.2.1.tgz
+npm pack                         # 生成 dsh-campus-api-fix-plugin-0.2.2.tgz
 ```
 
 开发细节与验收清单见 [DETAIL.zh.md](docs/DETAIL.zh.md)。
@@ -109,7 +109,7 @@ The form accepts only these 12 whole-number settings. Saved values apply to the 
 # From the DSH Campus API Fix root
 npm test                         # 51 tests: guard settings, hot reload, Host routes, state parsing, UI, i18n
 cd plugins\dsh-campus-api-fix-plugin
-npm pack                         # creates dsh-campus-api-fix-plugin-0.2.1.tgz
+npm pack                         # creates dsh-campus-api-fix-plugin-0.2.2.tgz
 ```
 
 See [DETAIL.en.md](docs/DETAIL.en.md) for the development contract and acceptance checklist.

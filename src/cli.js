@@ -10,7 +10,7 @@ const hosts = require('./hosts');
 const system = require('./system');
 const { detectCaptivePortal } = require('./portal');
 const { renderText, saveReport, VERDICT_LABEL } = require('./report');
-const { localTime, redact, sleep, readJson } = require('./util');
+const { localTime, redact, readJson } = require('./util');
 
 const VERSION = require('../package.json').version;
 const HELP = `DSH Campus API Fix ${VERSION} — 校园网 / Wi‑Fi 间歇故障诊断与安全自愈
@@ -162,10 +162,12 @@ async function commandGuard(cfg, flags) {
   }
   let stopping = false;
   let exitCode = 0;
+  let wakeWait = null;
   const stop = (signal) => {
     if (!stopping) {
       stopping = true;
       process.stderr.write(`\n[DSH Campus API Fix] 收到 ${signal}，本轮结束后安全退出。\n`);
+      if (wakeWait) wakeWait();
     }
   };
   process.on('SIGINT', () => stop('SIGINT'));
@@ -174,9 +176,9 @@ async function commandGuard(cfg, flags) {
   // The UI route and this loop share the same user file; clamping/validation is
   // identical. A failed reload keeps the last known-good config and is logged
   // once per file version rather than retried every tick.
+  const configFiles = () => flags.config ? [userConfigFile(), path.resolve(flags.config)] : [userConfigFile()];
   const configFingerprint = () => {
-    const files = [userConfigFile()];
-    if (flags.config) files.push(path.resolve(flags.config));
+    const files = configFiles();
     return files.map((file) => {
       try { const st = fs.statSync(file); return `${file}|${st.mtimeMs}|${st.size}`; }
       catch (error) { return `${file}|${error.code || 'missing'}`; }
@@ -217,12 +219,12 @@ async function commandGuard(cfg, flags) {
       reloadIfChanged();
       try {
         const result = await engine.runOnce(cfg, 'guard', { dryRun: !!flags.dryRun });
-        const saved = saveReport(cfg, result.report);
+        const saved = saveReport(cfg, result.report, { light: result.report.checkMode === 'quick' });
         waitMs = Number.isFinite(result.report.nextCheckMs) ? result.report.nextCheckMs : cfg.intervalSec * 1000;
         if (flags.json) process.stdout.write(JSON.stringify({ cycle, at: result.report.generatedAt, verdict: result.report.verdict, summary: result.report.summary, actions: result.report.actionResults, ok: !result.report.actionResults.some((a) => a.ok === false) }) + '\n');
         else if (flags.quiet) process.stdout.write(`${localTime(result.report.generatedAt)} [${result.report.verdict}] ${result.report.summary}${result.report.actionResults.length ? ' 动作：' + result.report.actionResults.map((a) => `${a.type}:${a.ok ? '成功' : '失败'}`).join(',') : ''}\n`);
         else printHuman(result.report, cfg, flags, saved);
-        engine.logEvent(cfg, 'info', 'cycle_complete', { command: 'guard', cycle, dryRun: !!flags.dryRun, verdict: result.report.verdict, actionCount: result.report.plannedActions.length, actions: result.report.actionResults.map((a) => ({ type: a.type, ok: a.ok, dryRun: !!a.dryRun })), nextCheckMs: waitMs });
+        engine.logEvent(cfg, 'info', 'cycle_complete', { command: 'guard', cycle, dryRun: !!flags.dryRun, checkMode: result.report.checkMode, verdict: result.report.verdict, actionCount: result.report.plannedActions.length, actions: result.report.actionResults.map((a) => ({ type: a.type, ok: a.ok, dryRun: !!a.dryRun })), nextCheckMs: waitMs });
       } catch (error) {
         exitCode = 1;
         waitMs = cfg.retrySec * 1000;
@@ -230,12 +232,35 @@ async function commandGuard(cfg, flags) {
         process.stderr.write(`[DSH Campus API Fix] 本轮检测出错：${redact(error.message)}\n`);
       }
       if (stopping || cycle >= maxCycles) break;
-      // Wake periodically so Ctrl+C is responsive even with long intervals.
-      const until = Date.now() + waitMs;
-      while (!stopping && Date.now() < until) {
-        if (configFingerprint() !== configStamp) break;
-        await sleep(Math.min(500, until - Date.now()));
-      }
+      if (stopping) break;
+      // Sleep on a timer and the config directory's filesystem events. No
+      // 500 ms stat loop: idle CPU is zero, Ctrl+C and edits wake us at once.
+      await new Promise((resolve) => {
+        let settled = false;
+        const watchers = [];
+        let timer = null;
+        const finish = () => {
+          if (settled) return;
+          settled = true;
+          if (timer) clearTimeout(timer);
+          for (const watcher of watchers) { try { watcher.close(); } catch {} }
+          wakeWait = null;
+          resolve();
+        };
+        wakeWait = finish;
+        timer = setTimeout(finish, Math.max(0, waitMs));
+        const dirs = new Set(configFiles().map((file) => path.dirname(file)));
+        for (const dir of dirs) {
+          try {
+            const watcher = fs.watch(dir, { persistent: false }, () => {
+              if (configFingerprint() !== configStamp) finish();
+            });
+            watcher.on('error', () => {});
+            watchers.push(watcher);
+          } catch {}
+        }
+        if (configFingerprint() !== configStamp) finish();
+      });
     }
   } finally {
     if (cfg.repair.restoreOnCleanExit && !flags.dryRun) {

@@ -2,7 +2,7 @@
 
 [中文](README.md) · [DSH plugin](plugins/dsh-campus-api-fix-plugin/README.md) · [Implementation notes](plugins/dsh-campus-api-fix-plugin/docs/DETAIL.en.md) · [Security](SECURITY.md) · [Privacy](PRIVACY.md) · [Changelog](CHANGELOG.md)
 
-**Version 0.2.1** · MIT · Windows 10/11 · Node.js 20+ · zero third-party runtime dependencies
+**Version 0.2.2** · MIT · Windows 10/11 · Node.js 20+ · zero third-party runtime dependencies
 
 DSH Campus API Fix is a local network diagnostics and reversible recovery tool. It distinguishes Wi-Fi/DHCP faults, captive portals, bad DNS choices, single-node failures, and a failing upstream. It edits only its own marked `hosts` section and only when the evidence supports it. It includes a **DeepSeek Harness (DSH) status and guard-settings plugin**.
 
@@ -17,7 +17,7 @@ DSH Campus API Fix is a local network diagnostics and reversible recovery tool. 
 | Anti-flap | Observe consecutive failures before switching. Never proactively pin an observing or unreliable node. A replacement must be healthy, not cooling down, reliable, and ahead of the current pinned node by at least 0.08. Failed nodes cool down for 180 s by default. Stay put when no reliable replacement exists |
 | Real probes | A normal TLS request to `api.deepseek.com`, authenticated with a credential already on this machine. Only a valid authenticated response is healthy; TCP reachability, 401, a fake 200, and timeouts do not count. Credential values never enter logs, state, or reports |
 | DSH protection | Bounded longer retries for both built-in DeepSeek model providers: `normal` mode, up to **60** retries, **180 s** maximum backoff, **15 min** stream-idle timeout. Brief outages no longer stop work almost immediately, but retries are not unbounded |
-| DSH plugin | `dsh-campus-api-fix-plugin@0.2.1` shows its local status card and settings form only in **DSH plugin management → DSH Campus API Fix plugin details → Settings**, never in the conversation UI: guard freshness, pinned node, cadence, reliability, DSH retry protection, expandable node details, and guard settings that can be saved or reset. It reads once on open, then only on manual refresh: no background polling |
+| DSH plugin | `dsh-campus-api-fix-plugin@0.2.2` shows its local status card and settings form only in **DSH plugin management → DSH Campus API Fix plugin details → Settings**, never in the conversation UI: guard freshness, pinned node, cadence, reliability, DSH retry protection, expandable node details, and guard settings that can be saved or reset. It reads once on open, then only on manual refresh: no background polling |
 | Reports and releases | Redacted HTML/JSON reports, last 20 kept; root project and plugin can be packed independently; release artifacts have checksums |
 
 ## Quick start
@@ -36,6 +36,7 @@ DSH Campus API Fix is a local network diagnostics and reversible recovery tool. 
 
 - Node entry point: `node src/cli.js guard --max-cycles 1`; see `node src/cli.js --help` for all options.
 - `Start-AutoFix.cmd` opens an Administrator console; keep it running. Exit an older static `deepseek-fix.py` first so two tools do not compete for `hosts`.
+- **Low-overhead guard:** a healthy 30 s cycle sends one real HTTPS request to the current pinned node, without starting PowerShell/WMI/DNS helper scans. A full scan runs every 300 s, and any failed fast check or changed hosts mapping falls back to a full diagnosis immediately. Idle waits use a timer plus config-directory events, not a busy poll. For unattended recovery, register a Windows Task Scheduler logon task for the guard (highest privileges, never stop on battery, single instance, restart after failure). A task created at the current user's privilege level can still show status, run lightweight checks and alert; system actions such as changing hosts require Administrator rights.
 - The original file is backed up. Only marked sections are changed, preserving unrelated lines and later edits by other programs. Uncertain evidence or a failed write is reported as failure, never success.
 - It does not disable security software, bypass TLS/authentication/paywalls, or fill in portal passwords. `portal --open` is explicit and opens only a validated portal entry.
 
@@ -62,7 +63,7 @@ The bundle lives in [`plugins/dsh-campus-api-fix-plugin`](plugins/dsh-campus-api
 ```text
 DSH Campus API Fix/
 ├─ src/                     Probes, DNS, reliability, policy, hosts, reports
-├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.1 bundle (Host, Web client, settings, i18n, docs)
+├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.2 bundle (Host, Web client, settings, i18n, docs)
 ├─ tests/                   Policy, recovery, privacy, settings, hot reload, plugin tests
 ├─ Start-AutoFix.cmd        Administrator guard entry
 └─ release/                 Optional local artifacts directory (archives, checksums; not versioned)

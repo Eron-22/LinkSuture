@@ -5,6 +5,10 @@
   "retrySec": 15,
   "probeTimeoutMs": 8000,
   "failureThreshold": 2,
+  "optimization": {
+    "adaptive": true,
+    "deepCheckSec": 300
+  },
   "reliability": {
     "alphaSuccess": 0.25,
     "alphaFailure": 0.30,

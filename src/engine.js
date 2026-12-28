@@ -14,6 +14,7 @@ const system = require('./system');
 const { ensureDir, readJson, writeJsonAtomic, appendJsonl, nowIso, redact, sha256 } = require('./util');
 const VERSION = require('../package.json').version;
 const LOCAL_VERDICTS = new Set(['local_network_down', 'dhcp_lease_issue', 'captive_portal']);
+const DEFAULT_DEEP_CHECK_SEC = 300;
 
 function defaultState() {
   return {
@@ -92,6 +93,52 @@ function updateCandidateStats(prev, ip, result, now, reliabilityPolicy) {
   // Unverified/auth errors keep prior counters but are never treated as a
   // healthy result or as proof that the node is down.
   return next;
+}
+
+function quickCheckPolicy(cfg) {
+  const src = cfg && cfg.optimization ? cfg.optimization : {};
+  const n = Number(src.deepCheckSec);
+  return {
+    adaptive: src.adaptive !== false,
+    deepCheckSec: Number.isFinite(n) ? Math.min(3600, Math.max(60, Math.floor(n))) : DEFAULT_DEEP_CHECK_SEC,
+  };
+}
+
+/**
+ * A guard fast path is allowed only between two full scans and only while the
+ * hosts file still contains exactly the healthy pin chosen by the last full
+ * scan. Any malformed/legacy mapping, failure or timeout falls back to gather.
+ */
+function canQuickCheck(cfg, state, hostsInfo, command, options, now = Date.now()) {
+  if (command !== 'guard' || !options || options.fullScan === true) return null;
+  if (!quickCheckPolicy(cfg).adaptive) return null;
+  if (!state || state.lastFullScanOk !== true || state.lastVerdict !== 'healthy_pinned') return null;
+  const pinned = state.pinnedIp;
+  if (!pinned || state.lastDeepCheckAt == null) return null;
+  const age = now - Number(state.lastDeepCheckAt);
+  const policy = quickCheckPolicy(cfg);
+  if (!Number.isFinite(age) || age < 0 || age > policy.deepCheckSec * 1000) return null;
+  if (!hostsInfo || hostsInfo.error || !hostsInfo.hasOwn || hostsInfo.hasLegacy) return null;
+  if (!Array.isArray(hostsInfo.ownIps) || hostsInfo.ownIps.length !== 1 || hostsInfo.ownIps[0] !== pinned) return null;
+  return pinned;
+}
+
+function quickObservation(cfg, state, hostsInfo, pinned, result, now) {
+  const stats = updateCandidateStats(state, pinned, result, now, cfg.reliability);
+  state.candidates[pinned] = stats;
+  return {
+    now,
+    candidates: [{
+      ip: pinned, priority: 0.5, sources: [{ name: 'DSH Campus API Fix 当前映射', kind: 'hosts' }],
+      result, stats,
+    }],
+    network: { available: true, skipped: true, adapters: [], adaptersUp: 1, gatewayReachable: null, wifiInterfaces: [], ipv4Addresses: [], profiles: [] },
+    portal: { checkedAt: nowIso(), state: 'inconclusive', skipped: true, loginUrl: null, summary: '快速巡检只验证当前固定节点；本轮未重复进行门户探测。', probes: [] },
+    dns: { system: { ok: true, ips: [pinned], skipped: true }, sources: [], effective: [pinned], skipped: true },
+    hosts: { ...hostsInfo, error: null },
+    conflicts: [],
+    quick: true,
+  };
 }
 
 async function gather(cfg, state, { includeConnections = false, persistStats = false } = {}) {
@@ -269,8 +316,36 @@ async function runOnce(cfg, command, options = {}) {
   const state = loadState(cfg);
   const dryRun = !!options.dryRun;
   const persistStats = ['repair', 'guard'].includes(command) && !dryRun;
-  const gathered = await gather(cfg, state, { includeConnections: command === 'diagnose', persistStats });
-  const decision = evaluate(gathered.obs, state, cfg);
+  let gathered = null;
+  let decision = null;
+  let quick = false;
+  if (command === 'guard' && persistStats && quickCheckPolicy(cfg).adaptive && options.fullScan !== true) {
+    let hostsInfo = null;
+    try { hostsInfo = hosts.inspectHosts(hosts.readHosts(cfg.hostsPath)); } catch {}
+    const quickAt = Date.now();
+    const pinned = canQuickCheck(cfg, state, hostsInfo, command, options, quickAt);
+    if (pinned) {
+      try {
+        const prober = createProber(cfg);
+        const result = await prober.probe(pinned);
+        if (result && result.kind === 'healthy') {
+          const obs = quickObservation(cfg, state, hostsInfo, pinned, result, Date.now());
+          const quickDecision = evaluate(obs, state, cfg);
+          if (quickDecision.verdict === 'healthy_pinned' && quickDecision.actions.length === 0) {
+            gathered = { obs, prober, connections: null, elapsedMs: Date.now() - quickAt, quick: true };
+            decision = quickDecision;
+            quick = true;
+          }
+        }
+      } catch {
+        // A fast-path error is never a health conclusion. Gather full context.
+      }
+    }
+  }
+  if (!quick) {
+    gathered = await gather(cfg, state, { includeConnections: command === 'diagnose', persistStats });
+    decision = evaluate(gathered.obs, state, cfg);
+  }
   const canAuto = command === 'repair' || (command === 'guard' && cfg.repair.auto);
   let actionResults = [];
   if (canAuto && !dryRun && decision.actions.length) {
@@ -308,8 +383,18 @@ async function runOnce(cfg, command, options = {}) {
     state.lastRecoveryOutcome = { ...(state.lastRecoveryOutcome || {}), verifiedAt: verification.checkedAt, recovered: verification.recovered, verificationVerdict: after.verdict };
     state.lastVerdict = after.verdict;
   }
-  if (persistStats) saveState(cfg, state);
   const finalVerdict = verification ? verification.verdict : decision.verdict;
+  if (persistStats) {
+    if (command === 'guard') {
+      state.lastCheckMode = quick ? 'quick' : 'full';
+      if (quick) state.lastQuickCheckAt = Date.now();
+      else {
+        state.lastDeepCheckAt = Date.now();
+        state.lastFullScanOk = finalVerdict === 'healthy_pinned' && actionResults.every((a) => a.ok !== false);
+      }
+    }
+    saveState(cfg, state);
+  }
   const failedAction = actionResults.some((r) => r.ok === false && r.type === 'pin_hosts');
   const wait = nextCheck(cfg, finalVerdict, { failedAction });
   const report = {
@@ -317,6 +402,8 @@ async function runOnce(cfg, command, options = {}) {
     id: `${Date.now()}-${process.pid}`,
     generatedAt: nowIso(),
     command, dryRun, elapsedMs: gathered.elapsedMs,
+    checkMode: quick ? 'quick' : 'full',
+    deepCheckSec: quickCheckPolicy(cfg).deepCheckSec,
     hostInfo: system.hostInfo(!!cfg.privacy?.includeHostname),
     probe: { strategy: gathered.prober.strategy, mode: gathered.prober.getMode(), credentialSource: loadCredentials(cfg).source },
     verdict: decision.verdict, summary: decision.summary, notes: decision.notes,
@@ -412,4 +499,7 @@ function releaseLock(cfg) {
   } catch {}
 }
 
-module.exports = { defaultState, loadState, saveState, logEvent, updateCandidateStats, mapLimit, gather, executeActions, runOnce, rollbackHosts, acquireLock, releaseLock, nextCheck, FAST_RETRY_VERDICTS };
+module.exports = {
+  defaultState, loadState, saveState, logEvent, updateCandidateStats, mapLimit, gather, executeActions, runOnce,
+  rollbackHosts, acquireLock, releaseLock, nextCheck, quickCheckPolicy, canQuickCheck, quickObservation, FAST_RETRY_VERDICTS,
+};

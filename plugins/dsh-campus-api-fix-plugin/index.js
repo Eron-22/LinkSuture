@@ -35,6 +35,10 @@ function readText(file) {
 
 function latestReport(reportsDir) {
   try {
+    // The guard's healthy fast path refreshes latest.json without rotating a
+    // new archive. Prefer it so freshness reflects those lightweight checks.
+    const latest = readJson(path.join(reportsDir, 'latest.json'))
+    if (latest && typeof latest === 'object') return latest
     const files = readdirSync(reportsDir)
       .filter((name) => /^report-.*\.json$/.test(name))
       .map((name) => ({ name, mtime: statSync(path.join(reportsDir, name)).mtimeMs }))
@@ -182,6 +186,8 @@ export function buildSnapshot(options = {}) {
       verdict: typeof report.verdict === 'string' ? report.verdict : null,
       elapsedMs: Number.isFinite(report.elapsedMs) ? report.elapsedMs : null,
       nextCheckMs: Number.isFinite(report.nextCheckMs) ? report.nextCheckMs : null,
+      checkMode: report.checkMode === 'quick' || report.checkMode === 'full' ? report.checkMode : null,
+      deepCheckSec: Number.isFinite(report.deepCheckSec) ? report.deepCheckSec : null,
     } : null,
     candidates,
     totals,

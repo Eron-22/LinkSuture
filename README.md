@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [插件说明](plugins/dsh-campus-api-fix-plugin/README.md) · [实现细节](plugins/dsh-campus-api-fix-plugin/docs/DETAIL.zh.md) · [安全](SECURITY.md) · [隐私](PRIVACY.md) · [更新记录](CHANGELOG.md)
 
-**版本 0.2.1** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
+**版本 0.2.2** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
 
 DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分无线/DHCP 问题、认证门户、DNS 选到坏节点、单节点故障和共同上游故障；只在证据充分时修改自己管理的 hosts 段。它附带一个 **DeepSeek Harness（DSH）状态与守护设置插件**。
 
@@ -17,7 +17,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 | 防抖 | 连续失败先观察；不主动固定观察中或不可靠节点；备选必须健康、非冷却、达到可靠线，并比当前固定节点高至少 0.08 才切换；失败节点默认冷却 180 秒；无可靠备选就留在原地 |
 | 真实探测 | 只用本机已有 DeepSeek 凭据向 `api.deepseek.com` 发正常 TLS 请求，以真实鉴权结果判断；401、假 200、TCP 可达和超时不算健康。凭据值不写日志、状态或报告 |
 | DSH 保护 | 对内置两个 DeepSeek 模型提供方延长有界重试：`normal` 模式，最多 **60** 次、退避上限 **180 秒**、流空闲超时 **15 分钟**；不再因短暂抖动很快停止，也不无限重试 |
-| DSH 插件 | `dsh-campus-api-fix-plugin@0.2.1` 只在 **DSH 插件管理 → DSH Campus API Fix 插件详情 → 设置** 显示本地状态卡和参数表单，不出现在对话界面：守护新鲜度、固定节点、节奏、可靠性、DSH 重试保护、可展开节点明细，以及可保存/恢复默认的守护设置。只在打开时读取，之后仅手动刷新，不后台轮询 |
+| DSH 插件 | `dsh-campus-api-fix-plugin@0.2.2` 只在 **DSH 插件管理 → DSH Campus API Fix 插件详情 → 设置** 显示本地状态卡和参数表单，不出现在对话界面：守护新鲜度、固定节点、节奏、可靠性、DSH 重试保护、可展开节点明细，以及可保存/恢复默认的守护设置。只在打开时读取，之后仅手动刷新，不后台轮询 |
 | 报告与发布 | HTML/JSON 报告脱敏、最多保留 20 份；根项目与插件均可独立打包，发布物含校验和 |
 
 ## 快速开始
@@ -36,6 +36,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 
 - 也可用 Node 直接运行：`node src/cli.js guard --max-cycles 1`；完整选项见 `node src/cli.js --help`。
 - `Start-AutoFix.cmd` 会打开管理员窗口；请保持窗口运行。旧静态脚本 `deepseek-fix.py` 若仍在运行，先退出，避免两个程序争写 hosts。
+- **低耗守护**：正常健康周期（30 秒）只向当前固定节点发一次真实 HTTPS 请求，不启动 PowerShell/WMI/DNS 辅助扫描；每 300 秒全量复检一次，失败或 host 映射变化时立即全量诊断。空闲等待采用定时器和配置目录事件，不空转轮询。自动修复守护建议配置为 Windows 任务计划程序的登录启动任务（最高权限、禁止因电池停止、单实例、异常退出每分钟重启），这样关闭 DSH 窗口也不会失去守护。当前用户权限创建的任务可显示状态、轻量探测与告警；修改 hosts 等系统动作仍需要管理员权限。
 - 修改前自动保存原文；只操作带标记的 hosts 段，保留无关行和其他程序后续修改。无法确认证据或写入失败时不当作成功。
 - 不关闭安全软件、不绕过证书/认证/付费墙、不代填门户密码；`portal --open` 是显式动作，且只打开经过校验的门户入口。
 
@@ -62,7 +63,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 ```text
 DSH Campus API Fix/
 ├─ src/                     核心：探测、DNS、可靠性、策略、hosts、报告
-├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.1 插件（Host、Web Client、设置、i18n、文档）
+├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.2 插件（Host、Web Client、设置、i18n、文档）
 ├─ tests/                   策略、恢复、隐私、设置、热加载与插件测试
 ├─ Start-AutoFix.cmd        管理员守护入口
 └─ release/                 可选的本地产物目录（压缩包、校验和；不纳入版本控制）

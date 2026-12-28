@@ -1,5 +1,13 @@
 # Changelog / 更新记录
 
+## 0.2.2 — 2026-12-28
+
+### Changed / 调整
+
+- Reduced guard resource use with adaptive checking. While the pin selected by the last full scan is healthy and the hosts mapping is intact, a 30-second health cycle sends **one real HTTPS probe to that node** instead of re-enumerating every candidate, starting PowerShell network/WMI/DNS/ping helpers and probing every DNS answer. A full scan still runs every `optimization.deepCheckSec` seconds (default **300**) and is forced immediately after any failed, degraded, malformed or timed-out fast check. Quick observations are marked `checkMode:"quick"`; full reports remain `checkMode:"full"`. / 守护新增自适应快慢巡检：最近一次全量确认健康且 hosts 映射完整时，健康周期只对固定节点发一次真实 HTTPS 请求，不再枚举全部候选或启动 PowerShell/WMI/DNS/ping 辅助进程；全量扫描仍每 300 秒进行，任何快巡失败、异常或映射变化立即回退全量。快速观测标记 `checkMode:"quick"`。
+- The idle guard now sleeps on a timer plus filesystem change events instead of checking the config file every 500 ms; Ctrl+C and settings edits still wake it immediately. Healthy fast checks update `latest.json` for the live UI but skip regenerating the full HTML, rotating archives and appending history until the next full/diagnostic/repair report. This removes repeated writes without hiding freshness from the plugin. / 空闲守护改用定时器与配置文件系统事件等待，不再每 500 毫秒轮询；热加载与中断仍即时响应。健康快巡只刷新界面所需的 `latest.json`，全量报告才重写大型 HTML、归档和历史。
+- Added `optimization.adaptive` and `optimization.deepCheckSec` defaults (true / 300 s), pure fast-path/eligibility and lightweight-report tests. Also documented and installed a current-user Windows logon task with one-minute automatic restart so the guard no longer depends on the DSH process staying open. / 新增两项优化配置与 3 项针对性测试；记录并安装当前用户登录启动任务，异常退出后自动重启，不再依赖 DSH 会话存活。
+
 ## 0.2.1 — 2026-12-28
 
 ### Fixed / 修正

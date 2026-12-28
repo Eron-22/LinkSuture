@@ -414,9 +414,16 @@ function renderHtml(report, cfg) {
   return htmlShell(sanitizeReport(report, cfg), cfg || {});
 }
 
-function saveReport(cfg, report) {
+function saveReport(cfg, report, options = {}) {
   const clean = sanitizeReport(report, cfg);
   ensureDir(cfg.paths.reports);
+  // Between full scans a healthy guard can run many identical lightweight
+  // checks. The UI reads latest.json, so do not regenerate the full HTML,
+  // archive and history for every one of those checks.
+  if (options.light === true) {
+    writeJsonAtomic(cfg.paths.latestJson, clean);
+    return { json: cfg.paths.latestJson, html: null, archive: null, light: true };
+  }
   writeJsonAtomic(cfg.paths.latestJson, clean);
   const html = htmlShell(clean, cfg || {});
   const tmp = `${cfg.paths.latestHtml}.${process.pid}.tmp`;

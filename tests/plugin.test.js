@@ -53,7 +53,7 @@ test('DSH 插件快照只暴露白名单字段，正确显示固定节点、可�
   const fixture = fixtureData()
   try {
     const snapshot = buildSnapshot({ dataDir: fixture.data, profileDir: fixture.root, now: fixture.now })
-    assert.equal(snapshot.version, '0.2.1')
+    assert.equal(snapshot.version, '0.2.2')
     assert.equal(snapshot.available, true)
     assert.deepEqual(snapshot.schedule, { intervalSec: 30, retrySec: 15 })
     assert.equal(snapshot.guard.alive, true)
@@ -70,6 +70,24 @@ test('DSH 插件快照只暴露白名单字段，正确显示固定节点、可�
     assert.equal(snapshot.dsh.providers.length, 0)
     const body = JSON.stringify(snapshot)
     for (const marker of ['MUST_NOT_LEAK', 'commandLine', 'wifiProfile', '192.0.2.10:443']) assert.equal(body.includes(marker), false)
+  } finally { fs.rmSync(fixture.root, { recursive: true, force: true }) }
+})
+
+test('DSH 插件优先读取轻量快巡刷新的 latest.json，不误报守护过期', async () => {
+  const { buildSnapshot } = await import(pluginUrl)
+  const fixture = fixtureData()
+  try {
+    fs.writeFileSync(path.join(fixture.data, 'reports', 'latest.json'), JSON.stringify({
+      id: 'quick-fixture', generatedAt: new Date(fixture.now - 5000).toISOString(), verdict: 'healthy_pinned',
+      elapsedMs: 378, nextCheckMs: 30000, checkMode: 'quick', deepCheckSec: 300,
+    }), 'utf8')
+    const snapshot = buildSnapshot({ dataDir: fixture.data, profileDir: fixture.root, now: fixture.now })
+    assert.equal(snapshot.guard.reportAgeSec, 5)
+    assert.equal(snapshot.guard.fresh, true)
+    assert.equal(snapshot.report.id, 'quick-fixture')
+    assert.equal(snapshot.report.elapsedMs, 378)
+    assert.equal(snapshot.report.checkMode, 'quick')
+    assert.equal(snapshot.report.deepCheckSec, 300)
   } finally { fs.rmSync(fixture.root, { recursive: true, force: true }) }
 })
 
@@ -147,7 +165,7 @@ test('状态路由只接受 GET/HEAD；设置路由与状态路由同时注册�
     assert.equal(get.headers.get('cache-control'), 'no-store')
     const json = await get.json()
     assert.equal(json.app, 'DSH Campus API Fix')
-    assert.equal(json.version, '0.2.1')
+    assert.equal(json.version, '0.2.2')
     assert.equal(json.schedule.intervalSec, 30)
     const head = await route.resource(new Request('http://localhost/dsh-campus-api-fix/status', { method: 'HEAD' }))
     assert.equal(head.status, 200)
@@ -206,7 +224,7 @@ test('网页模块只向 DSH Campus API Fix 插件详情的设置页注册状态
   assert.equal(source.includes('conversation.composer.dock'), false)
   assert.equal(source.includes('plugins.bundle.settings'), true)
   const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.2.1')
+  assert.equal(pkg.version, '0.2.2')
   assert.equal(pkg.files.includes('settings.cjs'), true)
   assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-plugin-manager'])
   assert.equal(/https?:\/\//.test(source), false)

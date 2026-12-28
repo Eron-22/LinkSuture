@@ -13,7 +13,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect } = React
     const NS = 'dsh-campus-api-fix'
-    const PLUGIN_VERSION = '0.2.1'
+    const PLUGIN_VERSION = '0.2.2'
     const PLUGIN_PACKAGE = 'dsh-campus-api-fix-plugin'
 
     const zh = {

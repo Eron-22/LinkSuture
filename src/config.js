@@ -54,6 +54,11 @@ function validateConfig(cfg) {
   cfg.retrySec = Math.min(600, Math.max(1, Number(cfg.retrySec) || 15));
   cfg.probeTimeoutMs = Math.min(120000, Math.max(200, cfg.probeTimeoutMs));
   cfg.failureThreshold = Math.min(20, Math.max(1, Math.floor(cfg.failureThreshold)));
+  cfg.optimization = cfg.optimization || {};
+  cfg.optimization.adaptive = cfg.optimization.adaptive !== false;
+  cfg.optimization.deepCheckSec = Math.min(3600, Math.max(60, Math.floor(Number(cfg.optimization.deepCheckSec) || 300)));
+  cfg.reports = cfg.reports || {};
+  cfg.reports.keep = Math.min(500, Math.max(1, Math.floor(Number(cfg.reports.keep) || 20)));
   // Keep scoring parameters inside useful bounds even if a user config has
   // missing, negative, or unusually large values.
   const r = cfg.reliability = { ...(cfg.reliability || {}) };

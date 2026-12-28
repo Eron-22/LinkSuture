@@ -108,7 +108,7 @@ function adviceFor(verdict) {
       { title: '主动稳定线路', text: '你启用了 proactivePin：即使当前 DNS 节点都正常，也会选择最快且通过认证检查的节点固定使用，降低之后被轮询到坏节点的概率。' },
     ],
     healthy_pinned: [
-      { title: '当前固定节点健康', text: '守护会继续探测它和其他候选；一旦当前节点连续失败就自动切换。无需频繁手工改 IP。' },
+      { title: '当前固定节点健康', text: '健康巡检只验证当前固定节点，并定时全量复检其他候选；一旦当前节点失效就立即全量诊断并按需切换。无需频繁手工改 IP。' },
     ],
     healthy_no_override: [
       { title: '暂时无需修改 hosts', text: '系统 DNS 当前返回的节点都通过了真实请求。程序继续观察；如某次检测到不健康节点且存在健康备选，会自动切走。也可在配置中开启 proactivePin。' },
@@ -209,7 +209,7 @@ function evaluate(obs, state, cfg) {
     planPin(pinned, '清理重新出现的旧版 hosts 段');
   } else if (pinned && pinnedCand?.healthy) {
     verdict = 'healthy_pinned';
-    summary = `当前固定的 ${pinned} 通过真实请求；守护继续检查其他候选，仅在当前节点持续失效时切换。${legacy ? ' 旧版 hosts 段仍在，但 adoptLegacyBlock=false，未改动它。' : ''}`;
+    summary = `当前固定的 ${pinned} 通过真实请求；健康周期仅巡检当前节点，守护会定期全量复检其他候选，并在当前节点失效时自动切换。${legacy ? ' 旧版 hosts 段仍在，但 adoptLegacyBlock=false，未改动它。' : ''}`;
   } else if (pinned && ['suspect'].includes(pinnedCand?.status)) {
     verdict = pinnedCand.healthy ? 'healthy_pinned' : 'pinned_node_unhealthy';
     summary = `当前固定的 ${pinned} 本轮失败（${pinnedCand.result?.detail || pinnedCand.result?.kind}），但还没达到连续 ${threshold} 次的切换阈值；先观察一轮，避免被偶发抖动导致频繁切换。`;
