@@ -2,7 +2,7 @@
 
 [English](README.en.md) · [插件说明](plugins/dsh-campus-api-fix-plugin/README.md) · [实现细节](plugins/dsh-campus-api-fix-plugin/docs/DETAIL.zh.md) · [安全](SECURITY.md) · [隐私](PRIVACY.md) · [更新记录](CHANGELOG.md)
 
-**版本 0.2.0** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
+**版本 0.2.1** · MIT · Windows 10/11 · Node.js 20+ · 零第三方运行时依赖
 
 DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分无线/DHCP 问题、认证门户、DNS 选到坏节点、单节点故障和共同上游故障；只在证据充分时修改自己管理的 hosts 段。它附带一个 **DeepSeek Harness（DSH）状态与守护设置插件**。
 
@@ -17,7 +17,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 | 防抖 | 连续失败先观察；不主动固定观察中或不可靠节点；备选必须健康、非冷却、达到可靠线，并比当前固定节点高至少 0.08 才切换；失败节点默认冷却 180 秒；无可靠备选就留在原地 |
 | 真实探测 | 只用本机已有 DeepSeek 凭据向 `api.deepseek.com` 发正常 TLS 请求，以真实鉴权结果判断；401、假 200、TCP 可达和超时不算健康。凭据值不写日志、状态或报告 |
 | DSH 保护 | 对内置两个 DeepSeek 模型提供方延长有界重试：`normal` 模式，最多 **60** 次、退避上限 **180 秒**、流空闲超时 **15 分钟**；不再因短暂抖动很快停止，也不无限重试 |
-| DSH 插件 | `dsh-campus-api-fix-plugin@0.2.0` 只在 **DSH 插件管理 → DSH Campus API Fix 插件详情 → 设置** 显示本地状态卡和参数表单，不出现在对话界面：守护新鲜度、固定节点、节奏、可靠性、DSH 重试保护、可展开节点明细，以及可保存/恢复默认的守护设置 |
+| DSH 插件 | `dsh-campus-api-fix-plugin@0.2.1` 只在 **DSH 插件管理 → DSH Campus API Fix 插件详情 → 设置** 显示本地状态卡和参数表单，不出现在对话界面：守护新鲜度、固定节点、节奏、可靠性、DSH 重试保护、可展开节点明细，以及可保存/恢复默认的守护设置。只在打开时读取，之后仅手动刷新，不后台轮询 |
 | 报告与发布 | HTML/JSON 报告脱敏、最多保留 20 份；根项目与插件均可独立打包，发布物含校验和 |
 
 ## 快速开始
@@ -43,7 +43,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 
 插件位于 [`plugins/dsh-campus-api-fix-plugin`](plugins/dsh-campus-api-fix-plugin)，安装方法、预览步骤和中英说明见[插件 README](plugins/dsh-campus-api-fix-plugin/README.md)。它是一个普通 DSH bundle，安装后自动注册同源 Host 路由 `/dsh-campus-api-fix/status` 与 `/dsh-campus-api-fix/settings`，并通过 `plugins.bundle.settings` 只为自己的插件详情“设置”页提供状态与设置组件；不注册会话或输入区组件。
 
-- **状态**：Host 只返回白名单字段；浏览器每 10 秒刷新一次，中英文跟随 DSH 语言。卡片无数据时提示先启动守护。
+- **状态**：Host 只返回白名单字段；浏览器只在打开设置页时读取一次，之后仅在点击“刷新”时读取，不创建定时器或后台轮询；中英文跟随 DSH 语言。卡片无数据时提示先启动守护。
 - **可编辑设置**：设置页可调整巡检间隔、失败重试间隔、探测超时、连续失败阈值、可靠性样本数/冷却、修复冷却与退避等 12 项守护参数。数值在浏览器和 Host 两端校验，Host 通过同目录临时文件原子替换（不支持时回退直接写入）保存到本地 `config.json`，只修改受管字段；正在运行的守护会在下一轮开始前热加载，不重置当前固定节点、可靠性与 hosts 状态，也不修改 DSH 自身设置。
 - **边界**：这里设置的是本地守护的节奏和保护阈值，不改变 DSH 的重试保护参数，不提供任意配置编辑、命令执行、hosts 直接改写或 Wi-Fi/门户操作。插件不是守护进程，不替代 `Start-AutoFix.cmd`。
 - **安全**：写接口只接受同源、JSON、白名单内的整数；拒绝跨源、未知键、越界值和不满足约束的组合。凭据、DSH 配置全文和系统路径不会进入响应或浏览器存储；Client 不依赖 CDN、外部字体或图片，不写 localStorage/Cookie。
@@ -62,7 +62,7 @@ DSH Campus API Fix 是一个本地网络排障与可回滚自愈工具：区分�
 ```text
 DSH Campus API Fix/
 ├─ src/                     核心：探测、DNS、可靠性、策略、hosts、报告
-├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.0 插件（Host、Web Client、设置、i18n、文档）
+├─ plugins/dsh-campus-api-fix-plugin/  DSH 0.2.1 插件（Host、Web Client、设置、i18n、文档）
 ├─ tests/                   策略、恢复、隐私、设置、热加载与插件测试
 ├─ Start-AutoFix.cmd        管理员守护入口
 └─ release/                 可选的本地产物目录（压缩包、校验和；不纳入版本控制）

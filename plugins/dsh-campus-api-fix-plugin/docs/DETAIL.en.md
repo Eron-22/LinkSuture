@@ -1,4 +1,4 @@
-# DSH Campus API Fix 0.2.0 — Implementation Notes
+# DSH Campus API Fix 0.2.1 — Implementation Notes
 
 [Plugin README](../README.md) · [中文](DETAIL.zh.md) · [Project home](../../../README.md)
 
@@ -36,7 +36,7 @@ Give DSH users a compact view of whether network protection is working, with the
 ```text
 local state/reports ──────────┐
                                ├─ Host buildSnapshot() ── whitelisted JSON ── GET /dsh-campus-api-fix/status ── Web Settings status card
-DSH profile (read-only subset)┘                                                           (same-origin, 10 s refresh)
+DSH profile (read-only subset)┘                                                           (same-origin, read once on open + manual refresh)
 local config.json ────────── GET /dsh-campus-api-fix/settings ── current form values/defaults
 local config.json ────────── POST /dsh-campus-api-fix/settings (save) / reset ── validation + atomic write ── next-cycle guard reload
 ```
@@ -47,14 +47,14 @@ local config.json ────────── POST /dsh-campus-api-fix/settin
 - `buildSnapshot` explicitly selects version, capture time, cadence, guard liveness/report age, pinned node and latest verdict, run count, report summary, each candidate's IP/level/score/sample count/success-failure totals/cooldown, aggregate counts, and DSH retryPolicy whitelist plus `streamIdleTimeoutMs` for the two built-in DeepSeek providers.
 - `readDshProtection(profileDir)` matches only top-level `llm-deepseek` and `llm-deepseek-account`; a `retryPolicy` field must be inside that provider's child block. It returns no full model config, environment values, secrets, or credentials.
 - A guard is fresh only when the `guard.lock` PID exists and the latest report is at most 95 seconds old. Otherwise the UI distinguishes stopped, stale data, and an older guard. State from an older guard without reliability samples falls back to observing; the card does not fabricate a reliable score.
-- The Web half registers the `dsh-campus-api-fix` locale namespace through `__ModuleLoader__` and contributes one combined status/settings component only to `plugins.bundle.settings`. The component checks `subject.kind === 'bundle'` and `subject.pkg.name === 'dsh-campus-api-fix-plugin'`, returning nothing for other bundles; it registers nothing in `conversation.composer.dock` or any conversation slot. The Web client declares the `@deepseek-ai/dsh-client-ui-plugin-manager` dependency. It uses only `React.createElement` and inline styles: no build step, CDN, or browser storage. Chinese and English entries mirror the Host fields.
+- The Web half registers the `dsh-campus-api-fix` locale namespace through `__ModuleLoader__` and contributes one combined status/settings component only to `plugins.bundle.settings`. The component checks `subject.kind === 'bundle'` and `subject.pkg.name === 'dsh-campus-api-fix-plugin'`, returning nothing for other bundles; it registers nothing in `conversation.composer.dock` or any conversation slot. The Web client declares the `@deepseek-ai/dsh-client-ui-plugin-manager` dependency. It uses only `React.createElement` and inline styles: no build step, CDN, or browser storage. It reads status once when mounted and again only on an explicit Refresh click; it creates no `setInterval`, `setTimeout`, `requestAnimationFrame`, or background stream. Chinese and English entries mirror the Host fields.
 
 ## Running in DSH
 
-- Install through DSH → Plugins → Add plugin → the `plugins/dsh-campus-api-fix-plugin` directory, or the release's `dsh-campus-api-fix-plugin-0.2.0.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
+- Install through DSH → Plugins → Add plugin → the `plugins/dsh-campus-api-fix-plugin` directory, or the release's `dsh-campus-api-fix-plugin-0.2.1.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
 - Start `.\Start-AutoFix.cmd` before previewing. If the card says data is stale, check the guard console and report time. The plugin does not launch the guard.
 - Compatibility: DSH `0.4.0-rc.1` (desktop Web), Node ≥20. The form does not edit hosts, reconnect Wi-Fi, change DSH retry protection, execute commands, or edit arbitrary config keys.
-- Upgrading from the former `linksuture-dsh`: disable/remove the old package in DSH plugin management, then install `dsh-campus-api-fix-plugin@0.2.0`. The new guard still reads the old status file format and adopts the former hosts markers on first write. Do not run guards from both versions at once.
+- Upgrading from the former `linksuture-dsh`: disable/remove the old package in DSH plugin management, then install `dsh-campus-api-fix-plugin@0.2.1`. The new guard still reads the old status file format and adopts the former hosts markers on first write. Do not run guards from both versions at once.
 
 ## DSH protection settings
 
@@ -62,7 +62,7 @@ For the two existing providers `llm-deepseek` and `llm-deepseek-account`, the `c
 
 ## Verification and release
 
-- `npm test`: 51 tests covering scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host status/settings route methods and same-origin validation/error handling, settings metadata/bounds, atomic save/reset, migration, corrupt JSON, real subprocess hot reload, the Settings slot and subject filter, bilingual key parity, and dangerous browser storage APIs.
+- `npm test`: 51 tests covering scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host status/settings route methods and same-origin validation/error handling, settings metadata/bounds, atomic save/reset, migration, corrupt JSON, real subprocess hot reload, the Settings slot and subject filter, bilingual key parity, dangerous browser storage APIs, and a static guard against client timers.
 - Live preview: install and load the plugin in a running DSH, confirm no DSH Campus API Fix composer card appears in conversations, open the DSH Campus API Fix detail in plugin management and verify the live status card, node details, and settings form on its Settings page; then check status JSON contains no credential fields. Archived screenshots are release evidence, not a substitute for a live test.
-- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack`. Both are version `0.2.0`; release assets include SHA-256.
+- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack`. Both are version `0.2.1`; release assets include SHA-256.
 - MIT, unofficial, no warranty. Read-only does not remove authorization duties: use only on owned or authorized devices and redact reports before sharing.

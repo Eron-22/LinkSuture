@@ -38,7 +38,7 @@
   "failures": "失败",
   "samples": "样本",
   "updated": "更新",
-  "localOnly": "仅读取本机 DSH Campus API Fix 状态",
+  "localOnly": "仅打开或手动刷新时读取 · 不后台轮询",
   "providerMissing": "未检测到模型保护配置",
   "verdict_healthy_pinned": "当前固定节点健康",
   "verdict_healthy_no_override": "系统 DNS 节点健康，无需改写",

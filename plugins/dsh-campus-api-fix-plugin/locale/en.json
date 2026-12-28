@@ -38,7 +38,7 @@
   "failures": "Failed",
   "samples": "samples",
   "updated": "Updated",
-  "localOnly": "Reads local DSH Campus API Fix status only",
+  "localOnly": "Reads on open or manual refresh only · no background polling",
   "providerMissing": "No model protection entries found",
   "verdict_healthy_pinned": "Pinned node is healthy",
   "verdict_healthy_no_override": "System DNS nodes are healthy; no override",

@@ -1,6 +1,6 @@
 {
   "name": "dsh-campus-api-fix-plugin",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DSH Campus API Fix status card and scoped guard settings for DeepSeek Harness.",
   "license": "MIT",
   "type": "module",

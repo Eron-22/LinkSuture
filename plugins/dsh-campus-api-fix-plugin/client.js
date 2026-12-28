@@ -3,6 +3,8 @@
  * own DSH settings detail. Plain browser module in the host's lazy-module
  * format: no bundler, remote assets, cookies, or browser storage. Requests are
  * limited to the authenticated same-origin status and guard-settings routes.
+ * Read once when the detail view mounts, then only on an explicit user refresh:
+ * no timers or background polling.
  */
 window.__ModuleLoader__.load({
   id: 'dsh-campus-api-fix-plugin',
@@ -11,8 +13,7 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect } = React
     const NS = 'dsh-campus-api-fix'
-    const POLL_MS = 10000
-    const PLUGIN_VERSION = '0.2.0'
+    const PLUGIN_VERSION = '0.2.1'
     const PLUGIN_PACKAGE = 'dsh-campus-api-fix-plugin'
 
     const zh = {
@@ -30,7 +31,7 @@ window.__ModuleLoader__.load({
       retries: '重试', timesUnit: '次', backoffCap: '退避上限', idleTimeout: '流空闲超时', minutesUnit: '分钟',
       nodeDetails: '节点明细', hideDetails: '收起明细',
       pinnedTag: '已固定', successes: '成功', failures: '失败', samples: '样本',
-      updated: '更新', localOnly: '仅读取本机 DSH Campus API Fix 状态', providerMissing: '未检测到模型保护配置',
+      updated: '更新', localOnly: '仅打开或手动刷新时读取 · 不后台轮询', providerMissing: '未检测到模型保护配置',
       verdict_healthy_pinned: '当前固定节点健康', verdict_healthy_no_override: '系统 DNS 节点健康，无需改写',
       verdict_pinned_node_unhealthy: '固定节点故障，已评估切换', verdict_no_reliable_alternative: '备选节点不可靠，暂不切换',
       verdict_proactive_pin: '已主动固定可靠节点', verdict_dns_selects_bad_node: 'DNS 选中坏节点，已避开',
@@ -65,7 +66,7 @@ window.__ModuleLoader__.load({
       retries: 'Retries', timesUnit: '', backoffCap: 'Backoff cap', idleTimeout: 'Stream idle timeout', minutesUnit: 'min',
       nodeDetails: 'Node details', hideDetails: 'Hide details',
       pinnedTag: 'Pinned', successes: 'OK', failures: 'Failed', samples: 'samples',
-      updated: 'Updated', localOnly: 'Reads local DSH Campus API Fix status only', providerMissing: 'No model protection entries found',
+      updated: 'Updated', localOnly: 'Reads on open or manual refresh only · no background polling', providerMissing: 'No model protection entries found',
       verdict_healthy_pinned: 'Pinned node is healthy', verdict_healthy_no_override: 'System DNS nodes are healthy; no override',
       verdict_pinned_node_unhealthy: 'Pinned node failed; switch evaluated', verdict_no_reliable_alternative: 'No reliable alternative; staying put',
       verdict_proactive_pin: 'Pinned a reliable node proactively', verdict_dns_selects_bad_node: 'Unhealthy DNS answer avoided',
@@ -155,8 +156,7 @@ window.__ModuleLoader__.load({
             }
           }
           read()
-          const timer = setInterval(read, POLL_MS)
-          return () => { live = false; clearInterval(timer) }
+          return () => { live = false }
         }, [requestRevision])
         useEffect(() => {
           let live = true

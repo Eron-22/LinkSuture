@@ -1,6 +1,6 @@
 {
   "name": "dsh-campus-api-fix",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "DSH Campus API Fix: a zero-dependency Windows network diagnostics and reversible recovery tool for intermittent DeepSeek connectivity, with a DSH status and scoped settings plugin.",
   "license": "MIT",
   "main": "src/cli.js",

@@ -1,4 +1,4 @@
-# dsh-campus-api-fix-plugin 0.2.0
+# dsh-campus-api-fix-plugin 0.2.1
 
 [中文](#中文) · [English](#english) · [Root README](../../README.md) · [细节 / Details](docs/DETAIL.zh.md)
 
@@ -16,6 +16,7 @@
 ### 显示与可调内容
 
 - 守护是否存活、报告是否新鲜、当前固定节点与最近一轮结论。
+- 只在打开插件设置页时读取一次状态，之后仅在点击“刷新”时读取；不创建定时器、不做后台轮询。后台守护仍按自己的巡检节奏工作。
 - 当前生效的巡检节奏，节点总数、可靠/观察/不可靠数量；展开后看 IP、评分、等级、冷却状态。报告不带凭据。
 - DSH 两个内置 DeepSeek 提供方的保护参数：模式、最大重试、最大退避、流空闲超时。这些是 DSH 保护配置的只读展示，不在本表单修改。
 - 中英文跟随 DSH locale；无数据、数据过期、旧守护或 DSH 参数未启用都有明确文案。
@@ -43,7 +44,7 @@
 
 - **状态读取**：`GET`/`HEAD /dsh-campus-api-fix/status`。**设置读取**：`GET /dsh-campus-api-fix/settings`。**设置写入**：`POST /dsh-campus-api-fix/settings`（保存）与 `POST /dsh-campus-api-fix/settings/reset`（恢复默认）。其他方法返回 405；写请求必须是同源、`application/json`、白名单整数字段，跨源、未知字段、越界、非整数或不满足退避约束都返回 4xx。认证由 DSH 的 webServer 提供，不新增匿名监听。
 - Host 只读写本地 DSH Campus API Fix 状态/用户配置和 DSH profile 的非敏感白名单字段。不会读取 API Key、令牌、Cookie 或凭据文件内容，不写 hosts，不启动/停止进程，不接收任意路径、命令或任意配置键。
-- 浏览器端不请求外网、不加载 CDN、不写 localStorage/Cookie；只请求同源接口。无遥测。
+- 浏览器端不请求外网、不加载 CDN、不写 localStorage/Cookie；只请求同源接口，且没有后台轮询。无遥测。
 - MIT；仅用于自有或获授权设备。详见根目录 [SECURITY.md](../../SECURITY.md) 与 [PRIVACY.md](../../PRIVACY.md)。
 
 ### 构建与验证
@@ -52,7 +53,7 @@
 # 在 DSH Campus API Fix 根目录
 npm test                         # 51 项，含守护设置、热加载、Host 路由、状态解析、界面与双语测试
 cd plugins\dsh-campus-api-fix-plugin
-npm pack                         # 生成 dsh-campus-api-fix-plugin-0.2.0.tgz
+npm pack                         # 生成 dsh-campus-api-fix-plugin-0.2.1.tgz
 ```
 
 开发细节与验收清单见 [DETAIL.zh.md](docs/DETAIL.zh.md)。
@@ -71,6 +72,7 @@ A **DSH Campus API Fix network status card and guard-settings form** in **DeepSe
 ### What it shows and edits
 
 - Guard liveness and report freshness, current pinned node, latest verdict.
+- Reads status once when the plugin Settings page opens, then only when you click **Refresh**; it creates no timer and performs no background polling. The background guard keeps its own configured check cadence.
 - Active cadence, candidate counts for reliable / observing / unreliable nodes, with expandable IP, score, grade, and cooldown details. No credential values.
 - Read-only DSH protection for both built-in DeepSeek providers: mode, maximum retries, maximum backoff, stream-idle timeout. These DSH values are not changed by this form.
 - Chinese and English follow the DSH locale. Clear copy covers missing/stale data, an old guard, and disabled DSH protection.
@@ -98,7 +100,7 @@ The form accepts only these 12 whole-number settings. Saved values apply to the 
 
 - **Status read:** `GET`/`HEAD /dsh-campus-api-fix/status`. **Settings read:** `GET /dsh-campus-api-fix/settings`. **Settings write:** `POST /dsh-campus-api-fix/settings` (save) and `POST /dsh-campus-api-fix/settings/reset` (restore defaults). Other methods return 405. Writes must be same-origin JSON with whitelisted whole-number fields; cross-origin requests, unknown fields, out-of-range/non-integer values, and invalid backoff combinations return 4xx. DSH webServer supplies authentication; no anonymous listener is added.
 - The Host reads/writes only local DSH Campus API Fix state/user configuration and whitelisted non-sensitive fields from the DSH profile. It never reads API keys, tokens, cookies, or credential-file contents; never edits hosts; never starts/stops processes; never accepts arbitrary paths, commands, or config keys.
-- The browser client makes only same-origin requests: no external network, CDN, localStorage, cookies, or telemetry.
+- The browser client makes only same-origin requests and does not poll in the background: no external network, CDN, localStorage, cookies, or telemetry.
 - MIT; use only on devices you own or are authorized to administer. See [SECURITY.md](../../SECURITY.md) and [PRIVACY.md](../../PRIVACY.md).
 
 ### Build and verify
@@ -107,7 +109,7 @@ The form accepts only these 12 whole-number settings. Saved values apply to the 
 # From the DSH Campus API Fix root
 npm test                         # 51 tests: guard settings, hot reload, Host routes, state parsing, UI, i18n
 cd plugins\dsh-campus-api-fix-plugin
-npm pack                         # creates dsh-campus-api-fix-plugin-0.2.0.tgz
+npm pack                         # creates dsh-campus-api-fix-plugin-0.2.1.tgz
 ```
 
 See [DETAIL.en.md](docs/DETAIL.en.md) for the development contract and acceptance checklist.

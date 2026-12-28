@@ -1,5 +1,12 @@
 # Changelog / 更新记录
 
+## 0.2.1 — 2026-12-28
+
+### Fixed / 修正
+
+- Removed the DSH Web client's 10-second background polling of the status route. The card now reads once when its Settings detail view mounts and again only on an explicit Refresh click; no interval timer is created. Also updated the visible footer text, bilingual docs, and a regression assertion against timers/background streams. / 移除 DSH Web 客户端每 10 秒对状态路由的后台轮询：状态卡仅在设置详情挂载时读取一次，之后只在点击“刷新”时读取，不再创建定时器；同步更新页脚提示、双语文档与禁止定时器/后台流的回归断言。
+- This corrects excessive local status requests in `dsh-campus-api-fix-plugin@0.2.0` that could continuously allocate memory while the plugin Settings page stayed open. The background guard's own configured network-check cadence is unchanged. / 修正在插件设置页保持打开时，0.2.0 客户端持续请求本地状态可能带来的内存压力；后台守护自身的可配置网络巡检节奏不变。
+
 ## 0.2.0 — 2026-12-28
 
 ### Added / 新增
