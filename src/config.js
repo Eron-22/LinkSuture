@@ -20,14 +20,28 @@ function deepMerge(base, override) {
 }
 
 function defaultDataRoot() {
-  if (process.env.LINKSUTURE_DATA_DIR) return path.resolve(process.env.LINKSUTURE_DATA_DIR);
-  if (process.platform === 'win32' && process.env.LOCALAPPDATA) return path.join(process.env.LOCALAPPDATA, 'LinkSuture', 'data');
-  return path.join(os.homedir(), '.linksuture', 'data');
+  if (process.env.DSH_CAMPUS_API_FIX_DATA_DIR) return path.resolve(process.env.DSH_CAMPUS_API_FIX_DATA_DIR);
+  const current = process.platform === 'win32' && process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, 'dsh-campus-api-fix', 'data')
+    : path.join(os.homedir(), '.dsh-campus-api-fix', 'data');
+  // Upgrading from the old name must keep the original hosts backup, state,
+  // reports and lock visible. On a fresh install only the new directory is used.
+  if (fs.existsSync(current)) return current;
+  const legacy = process.platform === 'win32' && process.env.LOCALAPPDATA
+    ? path.join(process.env.LOCALAPPDATA, 'LinkSuture', 'data')
+    : path.join(os.homedir(), '.LinkSuture', 'data');
+  return fs.existsSync(legacy) ? legacy : current;
 }
 
 function defaultCredentialStore() {
-  if (process.env.LINKSUTURE_DSH_CREDENTIALS) return path.resolve(process.env.LINKSUTURE_DSH_CREDENTIALS);
+  if (process.env.DSH_CAMPUS_API_FIX_DSH_CREDENTIALS) return path.resolve(process.env.DSH_CAMPUS_API_FIX_DSH_CREDENTIALS);
   return path.join(os.homedir(), '.dsh', '.credentials.yaml');
+}
+
+function userConfigFile() {
+  return process.env.DSH_CAMPUS_API_FIX_USER_CONFIG
+    ? path.resolve(process.env.DSH_CAMPUS_API_FIX_USER_CONFIG)
+    : path.join(defaultDataRoot(), 'config.json');
 }
 
 function validateConfig(cfg) {
@@ -36,9 +50,10 @@ function validateConfig(cfg) {
   for (const key of ['intervalSec', 'retrySec', 'probeTimeoutMs', 'failureThreshold']) {
     if (!Number.isFinite(cfg[key]) || cfg[key] <= 0) throw new Error(`${key} 必须为正数`);
   }
-  cfg.intervalSec = Math.max(10, cfg.intervalSec);
-  cfg.retrySec = Math.max(1, Number(cfg.retrySec) || 15);
-  cfg.failureThreshold = Math.max(1, Math.floor(cfg.failureThreshold));
+  cfg.intervalSec = Math.min(3600, Math.max(10, cfg.intervalSec));
+  cfg.retrySec = Math.min(600, Math.max(1, Number(cfg.retrySec) || 15));
+  cfg.probeTimeoutMs = Math.min(120000, Math.max(200, cfg.probeTimeoutMs));
+  cfg.failureThreshold = Math.min(20, Math.max(1, Math.floor(cfg.failureThreshold)));
   // Keep scoring parameters inside useful bounds even if a user config has
   // missing, negative, or unusually large values.
   const r = cfg.reliability = { ...(cfg.reliability || {}) };
@@ -48,20 +63,22 @@ function validateConfig(cfg) {
   };
   ratio('alphaSuccess', 0.25);
   ratio('alphaFailure', 0.30);
-  r.minSamples = Math.max(1, Math.floor(Number(r.minSamples) || 3));
+  r.minSamples = Math.min(1000, Math.max(1, Math.floor(Number(r.minSamples) || 3)));
   ratio('reliableScore', 0.70);
   const finiteNumber = (value, fallback) => typeof value === 'number' && Number.isFinite(value) ? value : fallback;
   r.unreliableScore = Math.min(r.reliableScore - 0.01, Math.max(0, finiteNumber(r.unreliableScore, 0.50)));
   r.switchMargin = Math.min(1, Math.max(0, finiteNumber(r.switchMargin, 0.08)));
-  r.cooldownSec = Math.max(0, finiteNumber(r.cooldownSec, 180));
+  r.cooldownSec = Math.min(86400, Math.max(0, finiteNumber(r.cooldownSec, 180)));
   cfg.candidates.max = Math.max(1, Math.floor(cfg.candidates.max));
   cfg.repair = cfg.repair || {};
-  cfg.repair.actionCooldownSec = Math.max(10, Number(cfg.repair.actionCooldownSec) || 180);
-  cfg.repair.maxRecoveryAttemptsPerHour = Math.max(1, Math.floor(Number(cfg.repair.maxRecoveryAttemptsPerHour) || 6));
-  cfg.repair.backoffMaxSec = Math.max(cfg.repair.actionCooldownSec, Number(cfg.repair.backoffMaxSec) || 1800);
-  cfg.repair.postActionCheckSec = Math.max(2, Number(cfg.repair.postActionCheckSec) || 8);
+  cfg.repair.actionCooldownSec = Math.min(86400, Math.max(10, Number(cfg.repair.actionCooldownSec) || 180));
+  cfg.repair.maxRecoveryAttemptsPerHour = Math.min(60, Math.max(1, Math.floor(Number(cfg.repair.maxRecoveryAttemptsPerHour) || 6)));
+  cfg.repair.backoffMaxSec = Math.min(86400, Math.max(cfg.repair.actionCooldownSec, Number(cfg.repair.backoffMaxSec) || 1800));
+  cfg.repair.postActionCheckSec = Math.min(300, Math.max(2, Number(cfg.repair.postActionCheckSec) || 8));
+  cfg.dns = cfg.dns || {};
+  cfg.dns.queryTimeoutMs = Math.min(30000, Math.max(100, Number(cfg.dns.queryTimeoutMs) || 2500));
   cfg.portal = cfg.portal || {};
-  cfg.portal.timeoutMs = Math.max(500, Number(cfg.portal.timeoutMs) || 2800);
+  cfg.portal.timeoutMs = Math.min(60000, Math.max(500, Number(cfg.portal.timeoutMs) || 2800));
   cfg.portal.probes = Array.isArray(cfg.portal.probes) ? cfg.portal.probes : [];
   cfg.credentials = cfg.credentials || {};
   if (!['auto', 'api-key', 'account-message', 'none'].includes(cfg.credentials.mode)) throw new Error('credentials.mode 只能是 auto、api-key、account-message 或 none');
@@ -90,21 +107,21 @@ function defaults(overrides = {}) {
     state: path.join(dataRoot, 'state.json'),
     lock: path.join(dataRoot, 'guard.lock'),
     logs: path.join(dataRoot, 'logs'),
-    logFile: path.join(dataRoot, 'logs', 'linksuture.log'),
+    logFile: path.join(dataRoot, 'logs', 'dsh-campus-api-fix.log'),
     reports: path.join(dataRoot, 'reports'),
     latestJson: path.join(dataRoot, 'reports', 'latest.json'),
     latestHtml: path.join(dataRoot, 'reports', 'latest.html'),
     history: path.join(dataRoot, 'history.jsonl'),
     backups: path.join(dataRoot, 'backups'),
   };
-  cfg.hostsPath = process.env.LINKSUTURE_HOSTS_FILE || 'C:\\Windows\\System32\\drivers\\etc\\hosts';
+  cfg.hostsPath = process.env.DSH_CAMPUS_API_FIX_HOSTS_FILE || 'C:\\Windows\\System32\\drivers\\etc\\hosts';
   return validateConfig(cfg);
 }
 
 function loadConfig(configPath) {
   let overrides = {};
   // Per-user overrides live with runtime data, never in the public checkout.
-  const userFile = process.env.LINKSUTURE_USER_CONFIG || path.join(defaultDataRoot(), 'config.json');
+  const userFile = userConfigFile();
   try {
     if (fs.existsSync(userFile)) overrides = JSON.parse(fs.readFileSync(userFile, 'utf8'));
   } catch (error) {
@@ -116,4 +133,4 @@ function loadConfig(configPath) {
   return defaults(overrides);
 }
 
-module.exports = { ROOT, deepMerge, defaults, loadConfig, validateConfig, defaultDataRoot, defaultCredentialStore };
+module.exports = { ROOT, deepMerge, defaults, loadConfig, validateConfig, defaultDataRoot, defaultCredentialStore, userConfigFile };

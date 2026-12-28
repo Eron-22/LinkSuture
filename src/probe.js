@@ -115,7 +115,7 @@ function createProber(cfg, credentials = loadCredentials(cfg)) {
         headers: {
           authorization: `Bearer ${credentials.apiKey}`,
           accept: 'application/json',
-          'user-agent': `LinkSuture/${VERSION} (read-only health probe)`,
+          'user-agent': `DSH Campus API Fix/${VERSION} (read-only health probe)`,
         },
       });
       if (!r.error && r.status === 200 && looksLikeModels(r.body)) {
@@ -136,7 +136,7 @@ function createProber(cfg, credentials = loadCredentials(cfg)) {
           authorization: `Bearer ${credentials.apiKey}`,
           'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
           accept: 'text/event-stream', 'anthropic-version': '2023-06-01',
-          'user-agent': `LinkSuture/${VERSION} (minimal authenticated health probe)`,
+          'user-agent': `DSH Campus API Fix/${VERSION} (minimal authenticated health probe)`,
         },
         body,
       });
@@ -158,7 +158,7 @@ function createProber(cfg, credentials = loadCredentials(cfg)) {
           'x-client-version': cfg.credentials.accountClientVersion || 'unknown',
           'content-type': 'application/json', 'content-length': Buffer.byteLength(body),
           accept: 'text/event-stream', 'anthropic-version': '2023-06-01',
-          'user-agent': `LinkSuture/${VERSION} (minimal authenticated health probe)`,
+          'user-agent': `DSH Campus API Fix/${VERSION} (minimal authenticated health probe)`,
         },
         body,
       });
@@ -169,7 +169,7 @@ function createProber(cfg, credentials = loadCredentials(cfg)) {
       mode = 'unverified';
       r = await requestOnce({
         ip, hostname, port, path: '/v1/models', method: 'GET', timeoutMs,
-        headers: { accept: 'application/json', 'user-agent': `LinkSuture/${VERSION} (reachability only)` },
+        headers: { accept: 'application/json', 'user-agent': `DSH Campus API Fix/${VERSION} (reachability only)` },
       });
     }
     const latency = r?.ms ?? (Date.now() - started);

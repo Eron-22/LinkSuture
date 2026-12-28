@@ -49,14 +49,14 @@ function chooseByReliability(pinnedCand, healthy, cfg, now = Date.now()) {
 function baseSuggestions() {
   return [
     { title: '让新的请求走修复后的线路', text: '已经断掉的请求无法被迁移或复活；修复只对下一次新建连接生效。直接再发一次消息，或让客户端重试。' },
-    { title: '保留回滚', text: '程序停止后如需恢复原来的 hosts，可运行 LinkSuture.cmd rollback。旧脚本的 hosts 段会在首次被接管前完整备份。' },
+    { title: '保留回滚', text: '程序停止后如需恢复原来的 hosts，可运行 DSH-Campus-API-Fix.cmd rollback。旧脚本的 hosts 段会在首次被接管前完整备份。' },
   ];
 }
 
 function adviceFor(verdict) {
   const common = [
     { title: 'Wi‑Fi 与驱动排查', text: '在“设备管理器 → 网络适配器 → 属性 → 电源管理”中取消“允许计算机关闭此设备以节约电源”；更新无线网卡驱动；校园网偶发掉线时重新连接或稍后再试。' },
-    { title: '不要同时运行旧的修复脚本', text: '旧的 deepseek-fix.py 只看 TCP 且每 5 分钟可能改写 hosts，会和新程序互相抢占。启动 LinkSuture 前请退出旧脚本。' },
+    { title: '不要同时运行旧的修复脚本', text: '旧的 deepseek-fix.py 只看 TCP 且每 5 分钟可能改写 hosts，会和新程序互相抢占。启动 DSH Campus API Fix 前请退出旧脚本。' },
   ];
   const map = {
     local_network_down: [
@@ -65,9 +65,9 @@ function adviceFor(verdict) {
       { title: '驱动与省电', text: '更新无线网卡和主板芯片组驱动；关闭网卡的节能以太网/节电模式；校园网驱动事件反复掉线时，可在设备管理器回退近期更新的驱动。' },
     ],
     captive_portal: [
-      { title: '先完成校园网/热点登录', text: '打开手机或电脑浏览器访问任意 HTTP 页面，登录学校门户或接受使用条款。也可以运行 LinkSuture.cmd portal 打开本次识别到的登录入口。' },
-      { title: '程序不会代填密码或绕过认证', text: 'LinkSuture 只做无凭据的 HTTP 连通性探测，不保存、不提交你的校园网账号、密码或验证码。请在确认是学校或热点的官方页面后自行登录。' },
-      { title: '登录后再发起请求', text: '认证通过后运行 LinkSuture.cmd diagnose；如果 API 节点仍失败，再按报告处理节点或线路问题。认证前不要修改 hosts。' },
+      { title: '先完成校园网/热点登录', text: '打开手机或电脑浏览器访问任意 HTTP 页面，登录学校门户或接受使用条款。也可以运行 DSH-Campus-API-Fix.cmd portal 打开本次识别到的登录入口。' },
+      { title: '程序不会代填密码或绕过认证', text: 'DSH Campus API Fix 只做无凭据的 HTTP 连通性探测，不保存、不提交你的校园网账号、密码或验证码。请在确认是学校或热点的官方页面后自行登录。' },
+      { title: '登录后再发起请求', text: '认证通过后运行 DSH-Campus-API-Fix.cmd diagnose；如果 API 节点仍失败，再按报告处理节点或线路问题。认证前不要修改 hosts。' },
     ],
     dhcp_lease_issue: [
       { title: '重新获取本地 IP 与 DNS', text: '网卡拿到了 169.254.x.x 自动私有地址，说明 DHCP 分配没有成功。程序会在允许且未超频时对已保存的接口执行 ipconfig /renew；仍失败时在管理员终端运行 ipconfig /renew 后重新连接 Wi‑Fi。' },
@@ -84,7 +84,7 @@ function adviceFor(verdict) {
       { title: '为什么不用 401 当健康', text: '未认证请求返回 401 只说明入口能建立 TLS；程序不会根据这种弱信号自动改 hosts，以免把真实故障误判成健康。' },
     ],
     repair_blocked_due_conflict: [
-      { title: '退出旧守护进程后重跑', text: '检测到旧的 deepseek-fix.py 进程仍在运行。先关闭它的窗口或终止该进程，再重新运行 LinkSuture 的自动修复。' },
+      { title: '退出旧守护进程后重跑', text: '检测到旧的 deepseek-fix.py 进程仍在运行。先关闭它的窗口或终止该进程，再重新运行 DSH Campus API Fix 的自动修复。' },
     ],
     dns_selects_bad_node: [
       { title: '已自动避开坏节点', text: '程序用真实认证请求识别出系统 DNS 答案中的不健康节点，并把已验证健康的节点临时写入受管理的 hosts 段；网络恢复后该动作仍可一键回滚。' },
@@ -205,7 +205,7 @@ function evaluate(obs, state, cfg) {
     summary = `当前固定的 ${pinned} 本轮没有得到有效健康结论（${pinnedCand.result?.detail || pinnedCand.result?.kind}）；这通常是探测凭据或响应格式问题，不会据此改路由。`;
   } else if (pinned && pinnedCand?.healthy && legacy && cfg.repair.adoptLegacyBlock) {
     verdict = 'legacy_override_adoption';
-    summary = `当前固定节点 ${pinned} 健康，但 hosts 里还有旧脚本的静态段；自动整理为仅由 LinkSuture 管理的动态映射。`;
+    summary = `当前固定节点 ${pinned} 健康，但 hosts 里还有旧脚本的静态段；自动整理为仅由 DSH Campus API Fix 管理的动态映射。`;
     planPin(pinned, '清理重新出现的旧版 hosts 段');
   } else if (pinned && pinnedCand?.healthy) {
     verdict = 'healthy_pinned';

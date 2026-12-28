@@ -4,7 +4,7 @@ chcp 65001 >nul
 set "LS_ROOT=%~dp0"
 where node >nul 2>nul
 if errorlevel 1 (
-  echo [LinkSuture] No Node.js found. Open %%LOCALAPPDATA%%\LinkSuture\data\reports\latest.html directly.
+  echo [DSH Campus API Fix] No Node.js found. Open %%LOCALAPPDATA%%\dsh-campus-api-fix\data\reports\latest.html directly.
   pause
   exit /b 1
 )

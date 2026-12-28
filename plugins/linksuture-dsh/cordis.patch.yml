@@ -1,5 +1,0 @@
-- insert:
-    - id: linksuture-dsh
-      name: linksuture-dsh
-      config:
-        dataDir: null

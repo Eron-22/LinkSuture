@@ -125,7 +125,7 @@ async function gather(cfg, state, { includeConnections = false, persistStats = f
   network.wifiInterfaces = Array.isArray(wifiInterfaces) ? wifiInterfaces : [];
   network.apipa = (network.ipv4Addresses || []).some((a) => String(a.address || '').startsWith('169.254.'));
   const extras = [];
-  for (const ip of hostsInfo.ownIps) extras.push({ ip, source: 'LinkSuture 当前映射', priority: 0.5 });
+  for (const ip of hostsInfo.ownIps) extras.push({ ip, source: 'DSH Campus API Fix 当前映射', priority: 0.5 });
   for (const ip of hostsInfo.legacyIps) extras.push({ ip, source: '旧脚本静态映射', priority: 1 });
   const ordered = candidateOrder(dns, cfg, extras);
   const prober = createProber(cfg);
@@ -313,7 +313,7 @@ async function runOnce(cfg, command, options = {}) {
   const failedAction = actionResults.some((r) => r.ok === false && r.type === 'pin_hosts');
   const wait = nextCheck(cfg, finalVerdict, { failedAction });
   const report = {
-    schema: 2, app: 'LinkSuture', version: VERSION,
+    schema: 2, app: 'DSH Campus API Fix', version: VERSION,
     id: `${Date.now()}-${process.pid}`,
     generatedAt: nowIso(),
     command, dryRun, elapsedMs: gathered.elapsedMs,
@@ -359,9 +359,9 @@ function rollbackHosts(cfg, { dryRun = false } = {}) {
       // A managed block exists without state (e.g. data directory was removed).
       const base = hosts.stripOwn(current);
       if (!dryRun) { hosts.writeHosts(cfg.hostsPath, base); if (cfg.repair.flushDns) system.flushDns(); }
-      return { ok: true, restored: !dryRun, detail: '没有找到原始备份，已移除 LinkSuture 管理的 hosts 段，其余内容保持不变。', dryRun };
+      return { ok: true, restored: !dryRun, detail: '没有找到原始备份，已移除 DSH Campus API Fix 管理的 hosts 段，其余内容保持不变。', dryRun };
     }
-    return { ok: true, restored: false, detail: '没有由 LinkSuture 管理的 hosts 改动，无需回滚。', dryRun };
+    return { ok: true, restored: false, detail: '没有由 DSH Campus API Fix 管理的 hosts 改动，无需回滚。', dryRun };
   }
   if (dryRun) return { ok: true, restored: false, dryRun: true, detail: `将把 hosts 恢复为 ${state.baseline.capturedAt} 保存的原文（SHA-256 ${state.baseline.sha256.slice(0, 12)}…）。` };
   const currentWithoutOwn = hosts.stripOwn(current);
@@ -377,7 +377,7 @@ function rollbackHosts(cfg, { dryRun = false } = {}) {
     // Someone else edited hosts after our baseline. Do not clobber their edits.
     hosts.writeHosts(cfg.hostsPath, currentWithoutOwn);
     if (cfg.repair.flushDns) system.flushDns();
-    return { ok: true, restored: false, detail: 'hosts 在备份后还有别的程序改动；已只移除 LinkSuture 的段，保留其他新改动。原始完整备份仍保存在备份目录。', dryRun };
+    return { ok: true, restored: false, detail: 'hosts 在备份后还有别的程序改动；已只移除 DSH Campus API Fix 的段，保留其他新改动。原始完整备份仍保存在备份目录。', dryRun };
   }
   fs.writeFileSync(state.baseline.backupFile || path.join(cfg.paths.backups, 'hosts-original.bak'), state.baseline.content, 'utf8');
   hosts.restoreHosts(cfg.hostsPath, state.baseline.content);
@@ -389,7 +389,7 @@ function rollbackHosts(cfg, { dryRun = false } = {}) {
   state.actionHistory.unshift({ at: nowIso(), type: 'rollback_hosts', detail: 'restored baseline' });
   saveState(cfg, state);
   logEvent(cfg, 'info', 'rollback_hosts', { restored: true });
-  return { ok: true, restored: true, detail: 'hosts 已恢复为 LinkSuture 接管前的完整原文，并刷新 DNS 缓存。', dryRun };
+  return { ok: true, restored: true, detail: 'hosts 已恢复为 DSH Campus API Fix 接管前的完整原文，并刷新 DNS 缓存。', dryRun };
 }
 
 function acquireLock(cfg) {

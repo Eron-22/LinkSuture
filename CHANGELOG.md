@@ -1,10 +1,21 @@
 # Changelog / 更新记录
 
+## 0.2.0 — 2026-12-28
+
+### Added / 新增
+
+- Configurable guard inside DSH: `dsh-campus-api-fix-plugin@0.2.0` adds a same-origin Settings form for 12 validated local guard parameters (cadence, probe/DNS/portal timeouts, failure/reliability thresholds, recovery cooldown/backoff and hourly limit). Save and reset-to-defaults touch only managed keys in the local `config.json`; a running guard reloads changes on its next cycle without resetting network state. DSH retry-protection values remain read-only. / DSH 插件新增守护设置表单：12 项带范围和约束校验的本地守护参数，只保存受管键、可恢复默认值；运行中的守护下一轮热加载，不重置网络状态；DSH 重试保护仍只读展示。
+- Separate metadata/validation/storage model (`settings.cjs`), settings unit and same-origin route tests, subprocess hot-reload test, and updated bilingual setup/security/privacy documentation. / 拆分设置模型与存储模块，增加设置/路由/真实子进程热加载测试，并更新中英文档。
+
+### Changed / 调整
+
+- Renamed the user-facing project and DSH bundle to **DSH Campus API Fix** (`dsh-campus-api-fix-plugin`, routes under `/dsh-campus-api-fix/`, new default data directory `%LOCALAPPDATA%\dsh-campus-api-fix\data`). Existing `LinkSuture`/`DSH-NetRescue` state, former hosts markers, and custom settings are migrated or reused without duplication. / 对外名称统一为 DSH Campus API Fix；更新路由、数据目录与插件 ID，同时兼容旧数据目录、旧设置字段和旧 hosts 段标记。
+
 ## 0.1.1 — 2026-12-27
 
 ### Fixed / 修正
 
-- `linksuture-dsh@0.1.1`: remove the `conversation.composer.dock` registration completely. The read-only status card now uses `plugins.bundle.settings`, filters on the `linksuture-dsh` bundle `subject`, and appears only in the LinkSuture bundle detail's Settings page in DSH plugin management. The Web client now declares the plugin-manager UI dependency instead of the conversation UI. / 彻底移除会话输入区注册；只在 DSH 插件管理的 LinkSuture 详情“设置”页显示只读状态卡，并改为声明插件管理 UI 依赖。功能、同源只读边界和轮询节奏不变。 Supersedes the misplaced card in 0.1.0. / 取代 0.1.0 中位置错误的卡片。
+- `dsh-campus-api-fix-plugin@0.1.1`: remove the `conversation.composer.dock` registration completely. The read-only status card now uses `plugins.bundle.settings`, filters on the `dsh-campus-api-fix-plugin` bundle `subject`, and appears only in the DSH Campus API Fix bundle detail's Settings page in DSH plugin management. The Web client now declares the plugin-manager UI dependency instead of the conversation UI. / 彻底移除会话输入区注册；只在 DSH 插件管理的 DSH Campus API Fix 详情“设置”页显示只读状态卡，并改为声明插件管理 UI 依赖。功能、同源只读边界和轮询节奏不变。 Supersedes the misplaced card in 0.1.0. / 取代 0.1.0 中位置错误的卡片。
 
 ## 0.1.0 — 2026-12-27
 
@@ -12,7 +23,7 @@ First public preview. Supersedes the internal prototype drafts. / 首个公开�
 
 ### Added / 新增
 
-- `linksuture-dsh@0.1.0`: read-only DSH Web status card and Host route `GET /linksuture/status`; bilingual Chinese/English UI; no credentials or write actions. / 只读 DSH 插件、双语界面与同源路由。
+- `dsh-campus-api-fix-plugin@0.1.0`: read-only DSH Web status card and Host route `GET /dsh-campus-api-fix/status`; bilingual Chinese/English UI; no credentials or write actions. / 只读 DSH 插件、双语界面与同源路由。
 - Node reliability model and tests: EWMA (success α=0.25, failure α=0.30), min 3 samples, reliable ≥0.70, unreliable <0.50, switch margin 0.08, cooldown 180 s. / 节点可靠性模型与防抖测试。
 - Bilingual concise README, plugin guide, implementation notes, security/privacy statements; release scripts and SHA-256 checksums. / 中英简明文档、发布脚本与校验和。
 

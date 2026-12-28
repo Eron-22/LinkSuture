@@ -76,7 +76,7 @@ test('当前节点失败且候选都不可靠或冷却时，不切换也不来�
   assert.ok(d.notes.some((n) => /防抖策略/.test(n)));
   assert.ok(d.suggestions.some((s) => /暂不切换/.test(s.title)));
   assert.equal(VERDICT_LABEL[d.verdict], '备选节点不稳定，暂不切换');
-  assert.ok(renderHtml({ ...d, schema: 2, app: 'LinkSuture', version: '0.1.0', id: '1', generatedAt: new Date().toISOString(), command: 'diagnose', candidates: [pinned, flaky, cooling], network: {}, portal: {}, dns: {}, hosts: {}, schedule: { intervalSec: 30, retrySec: 15 } }, cfg).includes('可靠性'));
+  assert.ok(renderHtml({ ...d, schema: 2, app: 'DSH Campus API Fix', version: '0.1.0', id: '1', generatedAt: new Date().toISOString(), command: 'diagnose', candidates: [pinned, flaky, cooling], network: {}, portal: {}, dns: {}, hosts: {}, schedule: { intervalSec: 30, retrySec: 15 } }, cfg).includes('可靠性'));
 });
 
 test('冷却结束且出现可靠候选后切换，并跳过仍在惩罚期的节点', () => {

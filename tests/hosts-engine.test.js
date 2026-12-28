@@ -12,14 +12,14 @@ const engine = require('../src/engine');
 const { renderHtml, saveReport } = require('../src/report');
 
 function tempConfig(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'linksuture-test-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-campus-api-fix-test-'));
   t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
   const cfg = defaults();
   cfg.hostsPath = path.join(dir, 'hosts');
   cfg.paths.data = dir;
   cfg.paths.state = path.join(dir, 'state.json');
   cfg.paths.logs = path.join(dir, 'logs');
-  cfg.paths.logFile = path.join(cfg.paths.logs, 'linksuture.log');
+  cfg.paths.logFile = path.join(cfg.paths.logs, 'dsh-campus-api-fix.log');
   cfg.paths.backups = path.join(dir, 'backups');
   cfg.paths.reports = path.join(dir, 'reports');
   cfg.paths.latestJson = path.join(cfg.paths.reports, 'latest.json');
@@ -63,7 +63,7 @@ test('渲染 hosts 只动自己的段：保留无关行与 CRLF，重复写入�
   assert.match(first, /140\.82\.114\.4 github\.com\r\n/);
   assert.ok(!first.includes('183.131.191.171'));
   const second = hosts.renderHosts(first, { primaryIp: '116.196.150.245', host: 'api.deepseek.com', adoptLegacy: true });
-  assert.equal((second.match(/LinkSuture BEGIN/g) || []).length, 1);
+  assert.equal((second.match(/DSH Campus API Fix BEGIN/g) || []).length, 1);
   assert.deepEqual(hosts.inspectHosts(second).ownIps, ['116.196.150.245']);
   assert.ok(second.startsWith(ORIGINAL.replace(/\r\n$/, '')));
 });
@@ -118,7 +118,7 @@ test('升级接管实验版 DSH-NetRescue 段：识别为自有、替换而非�
   const updated = fs.readFileSync(cfg.hostsPath, 'utf8');
   assert.ok(!updated.includes('DSH-NetRescue'));
   assert.ok(!updated.includes('116.169.184.167 api.deepseek.com'));
-  assert.equal((updated.match(/LinkSuture BEGIN/g) || []).length, 1);
+  assert.equal((updated.match(/DSH Campus API Fix BEGIN/g) || []).length, 1);
   assert.deepEqual(hosts.inspectHosts(updated).ownIps, ['119.188.175.46']);
   engine.saveState(cfg, state);
   const rolled = engine.rollbackHosts(cfg);
@@ -132,7 +132,7 @@ test('无法识别滚动更新前的旧段时也能移除实验版块而不碰�
   assert.ok(!updated.includes('DSH-NetRescue'));
   assert.ok(!updated.includes('116.169.184.167 api.deepseek.com'));
   assert.ok(updated.includes('140.82.114.4 github.com'));
-  assert.equal((updated.match(/LinkSuture BEGIN/g) || []).length, 1);
+  assert.equal((updated.match(/DSH Campus API Fix BEGIN/g) || []).length, 1);
   assert.equal(hosts.stripOwn(`${ORIGINAL}${PREVIOUS}`), ORIGINAL);
 });
 
@@ -149,7 +149,7 @@ test('回滚时若其他程序在备份后又改了 hosts：只撤销自己的�
   assert.equal(rolled.restored, false);
   const content = fs.readFileSync(cfg.hostsPath, 'utf8');
   assert.ok(content.includes('10.1.2.3 example.test'));
-  assert.ok(!content.includes('LinkSuture'));
+  assert.ok(!content.includes('DSH Campus API Fix'));
   assert.ok(!content.includes('116.196.150.245 api.deepseek.com'));
 });
 
@@ -196,7 +196,7 @@ test('报告输出包含中文诊断、节点与安全提示，且不嵌入凭�
     dshConnections: { available: true, connections: [{ pid: 1234, remote: '203.0.113.77', remotePort: 443, localPort: 50000 }] },
   };
   const html = renderHtml(report, cfg);
-  assert.match(html, /LinkSuture/);
+  assert.match(html, /DSH Campus API Fix/);
   assert.match(html, /119\.188\.175\.46/);
   assert.ok(!html.includes('203.0.113.77'));
   assert.ok(!html.includes('50000'));

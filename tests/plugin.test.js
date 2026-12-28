@@ -8,11 +8,11 @@ const path = require('node:path');
 const vm = require('node:vm');
 const { pathToFileURL } = require('node:url');
 
-const pluginDir = path.join(__dirname, '..', 'plugins', 'linksuture-dsh');
+const pluginDir = path.join(__dirname, '..', 'plugins', 'dsh-campus-api-fix-plugin');
 const pluginUrl = pathToFileURL(path.join(pluginDir, 'index.js')).href;
 
 function fixtureData() {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'linksuture-plugin-'));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-campus-api-fix-plugin-'));
   const data = path.join(root, 'data');
   fs.mkdirSync(path.join(data, 'reports'), { recursive: true });
   const now = Date.parse('2026-12-27T13:00:00.000Z');
@@ -53,7 +53,7 @@ test('DSH 插件快照只暴露白名单字段，正确显示固定节点、可�
   const fixture = fixtureData()
   try {
     const snapshot = buildSnapshot({ dataDir: fixture.data, profileDir: fixture.root, now: fixture.now })
-    assert.equal(snapshot.version, '0.1.1')
+    assert.equal(snapshot.version, '0.2.0')
     assert.equal(snapshot.available, true)
     assert.deepEqual(snapshot.schedule, { intervalSec: 30, retrySec: 15 })
     assert.equal(snapshot.guard.alive, true)
@@ -121,40 +121,50 @@ test('DSH 保护参数只取 retryPolicy 子块与流空闲超时字段', async 
   } finally { fs.rmSync(fixture.root, { recursive: true, force: true }) }
 })
 
-test('状态路由只接受 GET/HEAD，返回同源只读 JSON', async () => {
+test('状态路由只接受 GET/HEAD；设置路由与状态路由同时注册且状态仍为只读 JSON', async () => {
   const { apply } = await import(pluginUrl)
   const fixture = fixtureData()
   try {
-    let route
+    const routes = new Map()
     const ctx = {
       effect: (fn) => fn(),
-      webServer: { register: (value) => { route = value; return () => {} } },
+      webServer: { register: (value) => { routes.set(value.path, value); return () => routes.delete(value.path) } },
     }
     apply(ctx, { dataDir: fixture.data })
+    assert.deepEqual(Array.from(routes.keys()).sort(), ['/dsh-campus-api-fix/settings', '/dsh-campus-api-fix/status'])
+    const route = routes.get('/dsh-campus-api-fix/status')
     assert.equal(route.kind, 'exact')
-    assert.equal(route.path, '/linksuture/status')
-    const get = await route.resource(new Request('http://localhost/linksuture/status'))
+    assert.equal(route.path, '/dsh-campus-api-fix/status')
+    const settingsRoute = routes.get('/dsh-campus-api-fix/settings')
+    // DSH WebResource only dispatches GET/HEAD (POST gets a framework 405).
+    // Settings need the full HTTP handler contract to accept same-origin POST.
+    assert.equal(settingsRoute.kind, 'exact')
+    assert.equal(typeof settingsRoute.handler, 'function')
+    assert.equal(settingsRoute.resource, undefined)
+    const get = await route.resource(new Request('http://localhost/dsh-campus-api-fix/status'))
     assert.equal(get.status, 200)
     assert.match(get.headers.get('content-type'), /^application\/json/)
     assert.equal(get.headers.get('cache-control'), 'no-store')
     const json = await get.json()
-    assert.equal(json.app, 'LinkSuture')
-    const head = await route.resource(new Request('http://localhost/linksuture/status', { method: 'HEAD' }))
+    assert.equal(json.app, 'DSH Campus API Fix')
+    assert.equal(json.version, '0.2.0')
+    assert.equal(json.schedule.intervalSec, 30)
+    const head = await route.resource(new Request('http://localhost/dsh-campus-api-fix/status', { method: 'HEAD' }))
     assert.equal(head.status, 200)
     assert.equal(await head.text(), '')
-    const post = await route.resource(new Request('http://localhost/linksuture/status', { method: 'POST' }))
+    const post = await route.resource(new Request('http://localhost/dsh-campus-api-fix/status', { method: 'POST' }))
     assert.equal(post.status, 405)
   } finally { fs.rmSync(fixture.root, { recursive: true, force: true }) }
 })
 
-test('网页模块只向 LinkSuture 插件详情的设置页注册状态卡，双语文案完整且不依赖外部资源', () => {
+test('网页模块只向 DSH Campus API Fix 插件详情的设置页注册状态卡，双语文案完整且不依赖外部资源', () => {
   const source = fs.readFileSync(path.join(pluginDir, 'client.js'), 'utf8')
   let loaded
   const sandbox = {
     window: { __ModuleLoader__: { load(definition) { loaded = definition } } },
   }
   vm.runInNewContext(source, sandbox, { filename: 'client.js' })
-  assert.equal(loaded.id, 'linksuture-dsh')
+  assert.equal(loaded.id, 'dsh-campus-api-fix-plugin')
   const fakeReact = {
     createElement(type, props, ...children) { return { type, props, children } },
     useState(initial) { return [initial, () => {}] },
@@ -174,7 +184,7 @@ test('网页模块只向 LinkSuture 插件详情的设置页注册状态卡，�
     },
     slots: { inject(_name, callback) { return callback() }, register(definition, component) { slot = { definition, component }; return () => {} } },
   })
-  assert.equal(dictionaries.namespace, 'linksuture')
+  assert.equal(dictionaries.namespace, 'dsh-campus-api-fix')
   assert.deepEqual(Object.keys(dictionaries.values.zh).sort(), Object.keys(dictionaries.values.en).sort())
   assert.equal(dictionaries.values.zh.refresh, '刷新')
   assert.equal(dictionaries.values.en.refresh, 'Refresh')
@@ -183,20 +193,21 @@ test('网页模块只向 LinkSuture 插件详情的设置页注册状态卡，�
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(pluginDir, 'locale', 'zh.json'), 'utf8')), ownDict(dictionaries.values.zh))
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(pluginDir, 'locale', 'en.json'), 'utf8')), ownDict(dictionaries.values.en))
   assert.equal(slot.definition.name, 'plugins.bundle.settings')
-  assert.equal(slot.definition.id, 'linksuture-status')
-  assert.equal(slot.component({ subject: { kind: 'item', id: 'linksuture-dsh' } }), null)
+  assert.equal(slot.definition.id, 'dsh-campus-api-fix-status')
+  assert.equal(slot.component({ subject: { kind: 'item', id: 'dsh-campus-api-fix-plugin' } }), null)
   assert.equal(slot.component({ subject: { kind: 'bundle', pkg: { name: 'another-plugin' } } }), null)
-  const wrapper = slot.component({ subject: { kind: 'bundle', pkg: { name: 'linksuture-dsh' } } })
-  assert.equal(wrapper.type.name, 'LinkSutureStatusCard')
+  const wrapper = slot.component({ subject: { kind: 'bundle', pkg: { name: 'dsh-campus-api-fix-plugin' } } })
+  assert.equal(wrapper.type.name, 'DshCampusApiFixStatusCard')
   const tree = wrapper.type()
   assert.equal(tree.type, 'section')
-  assert.equal(tree.props['data-linksuture-section'], 'settings')
-  assert.equal(tree.props['data-linksuture-dock'], undefined)
-  assert.equal(tree.children[0].children[0].children[1].children[0], 'LinkSuture')
+  assert.equal(tree.props['data-dsh-campus-api-fix-section'], 'settings')
+  assert.equal(tree.props['data-dsh-campus-api-fix-dock'], undefined)
+  assert.equal(tree.children[0].children[0].children[1].children[0], 'DSH Campus API Fix')
   assert.equal(source.includes('conversation.composer.dock'), false)
   assert.equal(source.includes('plugins.bundle.settings'), true)
   const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.1.1')
+  assert.equal(pkg.version, '0.2.0')
+  assert.equal(pkg.files.includes('settings.cjs'), true)
   assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-plugin-manager'])
   assert.equal(/https?:\/\//.test(source), false)
   assert.equal(/localStorage|document\.cookie|dangerouslySetInnerHTML/.test(source), false)

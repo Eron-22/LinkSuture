@@ -21,7 +21,7 @@ const API_HOST = 'api.deepseek.com';
 const HOSTS_FIXTURE = '# fixture hosts\r\n127.0.0.1 localhost\r\n';
 
 function tempDir(t) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'linksuture-hardening-'));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'dsh-campus-api-fix-hardening-'));
   t.after(() => { try { fs.rmSync(dir, { recursive: true, force: true }); } catch {} });
   return dir;
 }
@@ -33,7 +33,7 @@ function tempConfig(t) {
   cfg.paths.data = dir;
   cfg.paths.state = path.join(dir, 'state.json');
   cfg.paths.logs = path.join(dir, 'logs');
-  cfg.paths.logFile = path.join(path.join(dir, 'logs'), 'linksuture.log');
+  cfg.paths.logFile = path.join(path.join(dir, 'logs'), 'dsh-campus-api-fix.log');
   cfg.paths.backups = path.join(dir, 'backups');
   cfg.paths.reports = path.join(dir, 'reports');
   cfg.paths.latestJson = path.join(cfg.paths.reports, 'latest.json');
@@ -47,10 +47,10 @@ function tempConfig(t) {
 function childEnv(dir) {
   return {
     ...process.env,
-    LINKSUTURE_DATA_DIR: dir,
-    LINKSUTURE_USER_CONFIG: path.join(dir, 'private-config.json'),
-    LINKSUTURE_HOSTS_FILE: path.join(dir, 'hosts'),
-    LINKSUTURE_DSH_CREDENTIALS: path.join(dir, 'absent-credentials.yaml'),
+    DSH_CAMPUS_API_FIX_DATA_DIR: dir,
+    DSH_CAMPUS_API_FIX_USER_CONFIG: path.join(dir, 'private-config.json'),
+    DSH_CAMPUS_API_FIX_HOSTS_FILE: path.join(dir, 'hosts'),
+    DSH_CAMPUS_API_FIX_DSH_CREDENTIALS: path.join(dir, 'absent-credentials.yaml'),
     DEEPSEEK_API_KEY: '',
     NO_COLOR: '1',
   };
@@ -188,7 +188,7 @@ test('CLI portal 默认不自动打开来源不明的重定向，报告/日志�
   assert.equal(parsed.loginUrl, 'https://portal.school.example/login');
   assert.ok(!r.stdout.includes('PORTAL_TOKEN_FIXTURE'));
   assert.ok(!r.stderr.includes('PORTAL_TOKEN_FIXTURE'));
-  const log = fs.readFileSync(path.join(dir, 'logs', 'linksuture.log'), 'utf8');
+  const log = fs.readFileSync(path.join(dir, 'logs', 'dsh-campus-api-fix.log'), 'utf8');
   assert.ok(!log.includes('PORTAL_TOKEN_FIXTURE'));
   assert.ok(!log.includes('loginUrlRaw'));
 });
@@ -278,7 +278,7 @@ function privacyFixture(cfg) {
     probes: [{ name: 'fixture', state: 'portal', url: 'https://portal.school.example/login?token=PORTAL_TOKEN_FIXTURE', loginUrlRaw: 'https://portal.school.example/login?token=PORTAL_TOKEN_FIXTURE' }],
   };
   return {
-    schema: 2, app: 'LinkSuture', version: '2.1.0', id: '1000-1', generatedAt: new Date().toISOString(), command: 'diagnose', dryRun: false, elapsedMs: 500,
+    schema: 2, app: 'DSH Campus API Fix', version: '2.1.0', id: '1000-1', generatedAt: new Date().toISOString(), command: 'diagnose', dryRun: false, elapsedMs: 500,
     hostInfo: { hostname: 'HOSTNAME_FIXTURE', platform: 'win32', release: 'fixture', node: 'v24.18.0' },
     probe: { mode: 'models', strategy: 'api-key', credentialSource: ['环境变量 DEEPSEEK_API_KEY'] },
     verdict: 'captive_portal', summary: '需要先登录校园网。', notes: ['fixture note'],

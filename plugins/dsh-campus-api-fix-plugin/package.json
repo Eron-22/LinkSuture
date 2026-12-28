@@ -1,7 +1,7 @@
 {
-  "name": "linksuture-dsh",
-  "version": "0.1.1",
-  "description": "Read-only LinkSuture status card for DeepSeek Harness: node reliability, guard freshness, and DSH retry protection.",
+  "name": "dsh-campus-api-fix-plugin",
+  "version": "0.2.0",
+  "description": "DSH Campus API Fix status card and scoped guard settings for DeepSeek Harness.",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -13,6 +13,7 @@
   },
   "files": [
     "index.js",
+    "settings.cjs",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",

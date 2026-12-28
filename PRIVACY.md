@@ -2,15 +2,15 @@
 
 ## 本地保存什么
 
-运行数据默认在 `%LOCALAPPDATA%\LinkSuture\data`（可用环境变量 `LINKSUTURE_DATA_DIR` 重定向）：
+运行数据默认在 `%LOCALAPPDATA%\dsh-campus-api-fix\data`（可用环境变量 `DSH_CAMPUS_API_FIX_DATA_DIR` 重定向）：
 
-- 私有配置 `config.json`（可选）。
+- 私有配置 `config.json`（可选）；从 DSH 插件设置页保存的 12 项守护节奏、超时和阈值也写在这里，只更新受管键并保留其余字段。
 - `state.json`：最近网络配置名、候选健康统计、hosts 接管基线与回滚信息、有限的恢复尝试记录。
 - `backups/`：接管前 hosts 原文与每次改写前的快照，用于无损回滚。
-- `logs/linksuture.log`：轮转的结构化本地日志，可能包含本机路径、接口名与诊断结论。
+- `logs/dsh-campus-api-fix.log`：轮转的结构化本地日志，可能包含本机路径、接口名与诊断结论。
 - `reports/`：默认脱敏的 HTML/JSON 报告与最多 20 份归档；`history.jsonl` 只记录结论摘要。
 
-这些文件不上传到 LinkSuture 的服务器（项目没有服务器）。发送报告或提交 issue 前仍请检查内容。
+这些文件不上传到 DSH Campus API Fix 的服务器（项目没有服务器）。发送报告或提交 issue 前仍请检查内容。
 
 ## 保存的报告默认隐藏
 
@@ -29,11 +29,11 @@
 
 - API Key 可来自环境变量 `DEEPSEEK_API_KEY` 或本机 DSH 凭据库中的 `DEEPSEEK_API_KEY`。只在内存中使用，不写入报告、日志、状态或浏览器存储。
 - 默认不会启用 DSH 账号令牌。只有私有配置同时设置 `credentials.allowAccountTokenProbe=true` 与 `credentials.mode="account-message"` 才可能读取并用于明示的私有兼容探测；公共默认配置始终为 `false`。不建议在共享/公共仓库配置中启用。
-- 门户登录由用户自己在浏览器完成，LinkSuture 不读取浏览器 Cookie，不代填、保存或提交校园网账号密码/验证码。
+- 门户登录由用户自己在浏览器完成，DSH Campus API Fix 不读取浏览器 Cookie，不代填、保存或提交校园网账号密码/验证码。
 
 ## 删除数据
 
-停止守护并运行 `LinkSuture.cmd rollback` 恢复 hosts，然后退出并删除整个 `%LOCALAPPDATA%\LinkSuture` 目录即可移除状态、备份、日志和报告。删除前请确认不再需要回滚。旧版本 `NetRescue` 的数据目录 `%LOCALAPPDATA%\NetRescue` 可在确认迁移/回滚完成后手动移除。
+停止守护并运行 `DSH-Campus-API-Fix.cmd rollback` 恢复 hosts，然后退出并删除整个 `%LOCALAPPDATA%\dsh-campus-api-fix` 目录即可移除状态、设置、备份、日志和报告。升级后若仍在使用旧目录 `%LOCALAPPDATA%\LinkSuture\data`，确认已停止守护、完成回滚与迁移后再删除旧目录；更早的实验版 `%LOCALAPPDATA%\NetRescue` 同理。删除前请确认不再需要回滚。
 
 ---
 
@@ -41,7 +41,7 @@
 
 ### Local data only
 
-Runtime data defaults to `%LOCALAPPDATA%\LinkSuture\data` and can be redirected with `LINKSUTURE_DATA_DIR`. It contains optional private `config.json`, `state.json` (candidate health, guard/hosts baseline, bounded recovery history), `backups/` (original and pre-edit hosts snapshots for rollback), rotating `logs/linksuture.log` (may include local paths/interfaces), and `reports/` (redacted HTML/JSON, at most 20 retained, plus a verdict summary). Nothing is uploaded to a LinkSuture server; the project has none. Treat runtime files as private and remove secrets or personal details before sharing.
+Runtime data defaults to `%LOCALAPPDATA%\dsh-campus-api-fix\data` and can be redirected with `DSH_CAMPUS_API_FIX_DATA_DIR`. It contains optional private `config.json`, `state.json` (candidate health, guard/hosts baseline, bounded recovery history), `backups/` (original and pre-edit hosts snapshots for rollback), rotating `logs/dsh-campus-api-fix.log` (may include local paths/interfaces), and `reports/` (redacted HTML/JSON, at most 20 retained, plus a verdict summary). Nothing is uploaded to a DSH Campus API Fix server; the project has none. Treat runtime files as private and remove secrets or personal details before sharing.
 
 ### Redaction in saved reports
 
@@ -49,12 +49,12 @@ By default saved reports hide host name, Windows user/workspace paths, process I
 
 ### Network requests and credentials
 
-Diagnostics make minimal requests to system DNS, configured public DNS resolvers (AliDNS, DNSPod, 114DNS by default), credential-free portal probes (Microsoft NCSI, Apple Captive), and candidate API endpoints over TLS. Disable `portal.enabled` or clear `portal.probes` to stop portal probes. API keys come only from `DEEPSEEK_API_KEY` or the local DSH store as configured and are kept in memory only. Private account-token probing is off by default and requires explicit private configuration plus the compatibility mode. LinkSuture does not read browser cookies or fill/save/submit portal passwords or verification codes.
+Diagnostics make minimal requests to system DNS, configured public DNS resolvers (AliDNS, DNSPod, 114DNS by default), credential-free portal probes (Microsoft NCSI, Apple Captive), and candidate API endpoints over TLS. Disable `portal.enabled` or clear `portal.probes` to stop portal probes. API keys come only from `DEEPSEEK_API_KEY` or the local DSH store as configured and are kept in memory only. Private account-token probing is off by default and requires explicit private configuration plus the compatibility mode. DSH Campus API Fix does not read browser cookies or fill/save/submit portal passwords or verification codes.
 
 ### DSH plugin
 
-`linksuture-dsh` reads only whitelisted status fields from the local LinkSuture state/report and non-secret retry fields from the DSH profile's `cordis.patch.yml` through its Host. It does not return API keys, tokens, cookies, SSIDs, hostname, or command lines. The browser receives that same-origin JSON; it uses no cookies, localStorage, telemetry, or external assets. Removing the DSH plugin deletes only the plugin files; remove `%LOCALAPPDATA%\LinkSuture` separately as described above.
+`dsh-campus-api-fix-plugin` reads only whitelisted status fields from the local DSH Campus API Fix state/report and non-secret retry fields from the DSH profile through its Host. Its Settings form reads and writes the 12 whitelisted integer guard parameters in the local user `config.json` via same-origin JSON; saves update only managed keys and preserve other fields, and resets remove only managed keys. It does not return API keys, tokens, cookies, SSIDs, hostname, or command lines. The browser receives that same-origin JSON; it uses no cookies, localStorage, telemetry, or external assets. Removing the DSH plugin deletes only the plugin files; remove `%LOCALAPPDATA%\dsh-campus-api-fix` separately as described above.
 
 ### Deletion
 
-Stop the guard, run `LinkSuture.cmd rollback` to restore hosts, exit, then delete `%LOCALAPPDATA%\LinkSuture`. Confirm rollback is no longer needed first. Do not delete the folder while a guard is still running. The experimental `NetRescue` data folder may be removed after migration/rollback is confirmed.
+Stop the guard, run `DSH-Campus-API-Fix.cmd rollback` to restore hosts, exit, then delete `%LOCALAPPDATA%\dsh-campus-api-fix`. Confirm rollback is no longer needed first. Do not delete the folder while a guard is still running. If an upgraded installation still uses the former `%LOCALAPPDATA%\LinkSuture\data` directory, remove it only after the guard is stopped, rollback and migration are confirmed; the same applies to the earlier experimental `%LOCALAPPDATA%\NetRescue` directory.

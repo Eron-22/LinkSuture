@@ -4,8 +4,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { ensureDir, sha256, localTime } = require('./util');
 
-const BEGIN = '# >>> LinkSuture BEGIN (managed automatically)';
-const END = '# <<< LinkSuture END';
+const BEGIN = '# >>> DSH Campus API Fix BEGIN (managed automatically)';
+const END = '# <<< DSH Campus API Fix END';
 const LEGACY_BEGIN = '# >>> deepseek-auto-fix BEGIN (do not edit this block manually)';
 const LEGACY_END = '# <<< deepseek-auto-fix END';
 // Blocks written by the earlier experimental name are still ours. Keeping
@@ -13,6 +13,10 @@ const LEGACY_END = '# <<< deepseek-auto-fix END';
 // avoids appending a second mapping while the first one is still effective.
 const PREVIOUS_BEGIN = '# >>> DSH-NetRescue BEGIN (managed automatically)';
 const PREVIOUS_END = '# <<< DSH-NetRescue END';
+// v0.1.x shipped under this name. Treat its block as ours so an upgrade
+// replaces it in place and never leaves two mappings or loses the baseline.
+const FORMER_BEGIN = '# >>> LinkSuture BEGIN (managed automatically)';
+const FORMER_END = '# <<< LinkSuture END';
 
 function splitLinesKeepEnds(text) {
   const out = [];
@@ -51,10 +55,11 @@ function removeMarkerBlock(content, begin = BEGIN, end = END) {
 function inspectHosts(content) {
   const own = removeMarkerBlock(content, BEGIN, END);
   const previous = removeMarkerBlock(content, PREVIOUS_BEGIN, PREVIOUS_END);
+  const former = removeMarkerBlock(content, FORMER_BEGIN, FORMER_END);
   const legacy = removeMarkerBlock(content, LEGACY_BEGIN, LEGACY_END);
   return {
-    hasOwn: own.removed || previous.removed,
-    ownIps: parseIps(`${own.block}\n${previous.block}`),
+    hasOwn: own.removed || previous.removed || former.removed,
+    ownIps: parseIps(`${own.block}\n${previous.block}\n${former.block}`),
     hasLegacy: legacy.removed,
     legacyIps: parseIps(legacy.block),
   };
@@ -75,7 +80,7 @@ function parseIps(block) {
  * Remove only blocks owned by this tool (current or previous name).
  */
 function stripOwn(content) {
-  return removeMarkerBlock(removeMarkerBlock(content, BEGIN, END).text, PREVIOUS_BEGIN, PREVIOUS_END).text;
+  return removeMarkerBlock(removeMarkerBlock(removeMarkerBlock(content, BEGIN, END).text, PREVIOUS_BEGIN, PREVIOUS_END).text, FORMER_BEGIN, FORMER_END).text;
 }
 
 /**
@@ -91,7 +96,7 @@ function renderHosts(originalText, { primaryIp, host, adoptLegacy = false }) {
   const trimmed = base.replace(/(?:\r?\n)+$/, '');
   const block = [
     BEGIN,
-    `# 由 LinkSuture 在 ${localTime()} 写入；只影响 ${host}，监控心跳会检查节点并在失效时切换。`,
+    `# 由 DSH Campus API Fix 在 ${localTime()} 写入；只影响 ${host}，监控心跳会检查节点并在失效时切换。`,
     `${primaryIp} ${host}`,
     END,
   ].join(eol);
@@ -103,7 +108,7 @@ function readHosts(file) {
 }
 
 function writeHosts(file, content) {
-  const tmp = path.join(path.dirname(file), `.linksuture-${process.pid}.tmp`);
+  const tmp = path.join(path.dirname(file), `.dsh-campus-api-fix-${process.pid}.tmp`);
   const buf = Buffer.from(content, 'utf8');
   try {
     fs.writeFileSync(tmp, buf, { mode: 0o644 });
@@ -127,7 +132,7 @@ function backupHosts(dataDir, content) {
 
 function restoreHosts(file, baseline) {
   // Restore the original whole file. This is intentionally explicit: the
-  // rollback command is the user's request to return to the pre-LinkSuture state.
+  // rollback command is the user's request to return to the pre-DSH Campus API Fix state.
   writeHosts(file, baseline);
   return { restored: true, sha256: sha256(baseline) };
 }
@@ -142,7 +147,7 @@ function checkHostsWritable(file) {
 }
 
 module.exports = {
-  BEGIN, END, PREVIOUS_BEGIN, PREVIOUS_END, LEGACY_BEGIN, LEGACY_END,
+  BEGIN, END, PREVIOUS_BEGIN, PREVIOUS_END, FORMER_BEGIN, FORMER_END, LEGACY_BEGIN, LEGACY_END,
   splitLinesKeepEnds, removeMarkerBlock, parseIps, inspectHosts, stripOwn, renderHosts,
   readHosts, writeHosts, backupHosts, restoreHosts, checkHostsWritable,
 };

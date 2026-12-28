@@ -1,11 +1,11 @@
 {
-  "name": "linksuture",
-  "version": "0.1.1",
-  "description": "LinkSuture: a zero-dependency Windows network diagnostics and reversible recovery tool for intermittent DeepSeek connectivity, with a read-only DSH status plugin.",
+  "name": "dsh-campus-api-fix",
+  "version": "0.2.0",
+  "description": "DSH Campus API Fix: a zero-dependency Windows network diagnostics and reversible recovery tool for intermittent DeepSeek connectivity, with a DSH status and scoped settings plugin.",
   "license": "MIT",
   "main": "src/cli.js",
   "bin": {
-    "linksuture": "src/cli.js"
+    "dsh-campus-api-fix": "src/cli.js"
   },
   "files": [
     "src",
@@ -26,7 +26,7 @@
     "guard": "node src/cli.js guard",
     "portal": "node src/cli.js portal",
     "start": "node src/cli.js guard",
-    "test": "node --test tests/hosts-engine.test.js tests/policy.test.js tests/hardening.test.js tests/reliability.test.js tests/plugin.test.js"
+    "test": "node --test tests/hosts-engine.test.js tests/policy.test.js tests/hardening.test.js tests/reliability.test.js tests/plugin.test.js tests/settings.test.js tests/hotreload.test.js"
   },
   "engines": {
     "node": ">=20"

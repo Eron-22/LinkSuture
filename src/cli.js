@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
-const { loadConfig, validateConfig, ROOT } = require('./config');
+const { loadConfig, validateConfig, ROOT, userConfigFile } = require('./config');
 const engine = require('./engine');
 const hosts = require('./hosts');
 const system = require('./system');
@@ -13,19 +13,19 @@ const { renderText, saveReport, VERDICT_LABEL } = require('./report');
 const { localTime, redact, sleep, readJson } = require('./util');
 
 const VERSION = require('../package.json').version;
-const HELP = `LinkSuture ${VERSION} — 校园网 / Wi‑Fi 间歇故障诊断与安全自愈
+const HELP = `DSH Campus API Fix ${VERSION} — 校园网 / Wi‑Fi 间歇故障诊断与安全自愈
 
 用法（在项目目录下）：
-  LinkSuture.cmd diagnose       只检测、不改任何设置；生成中文报告
-  LinkSuture.cmd repair         检测一次，有问题立即自动修复
-  LinkSuture.cmd repair --dry-run   只显示准备修复什么，不实际写入
-  LinkSuture.cmd guard          持续守护，检测到问题自动修复（推荐配合管理员运行）
-  LinkSuture.cmd portal         检查是否被校园网/热点登录门户拦截（只显示入口，不自动打开）
-  LinkSuture.cmd portal --open  核对入口域名后，显式让系统浏览器打开完整登录地址
-  LinkSuture.cmd status         查看固定节点、hosts、最近一次报告
-  LinkSuture.cmd rollback       恢复接管/首次写入前的 hosts 原文并刷新 DNS
-  LinkSuture.cmd report --open  打开最新的图形化 HTML 报告
-  LinkSuture.cmd version        显示版本
+  DSH-Campus-API-Fix.cmd diagnose       只检测、不改任何设置；生成中文报告
+  DSH-Campus-API-Fix.cmd repair         检测一次，有问题立即自动修复
+  DSH-Campus-API-Fix.cmd repair --dry-run   只显示准备修复什么，不实际写入
+  DSH-Campus-API-Fix.cmd guard          持续守护，检测到问题自动修复（推荐配合管理员运行）
+  DSH-Campus-API-Fix.cmd portal         检查是否被校园网/热点登录门户拦截（只显示入口，不自动打开）
+  DSH-Campus-API-Fix.cmd portal --open  核对入口域名后，显式让系统浏览器打开完整登录地址
+  DSH-Campus-API-Fix.cmd status         查看固定节点、hosts、最近一次报告
+  DSH-Campus-API-Fix.cmd rollback       恢复接管/首次写入前的 hosts 原文并刷新 DNS
+  DSH-Campus-API-Fix.cmd report --open  打开最新的图形化 HTML 报告
+  DSH-Campus-API-Fix.cmd version        显示版本
 
 也可以直接：node src/cli.js <命令> [选项]
 
@@ -147,7 +147,7 @@ async function commandPortal(cfg, flags) {
       process.stdout.write(`疑似登录入口（仅显示到路径，可能省略了登录所需参数）：${portal.loginUrl}\n`);
       if (opened?.ok) process.stdout.write('已按 --open 请求默认浏览器打开完整入口。请先核对地址栏是学校/运营商的官方域名，再自行登录；不要输入密码到仿冒页面。\n');
       else if (opened) process.stdout.write(`无法安全打开：${opened.error || '系统调用失败'}。可手动访问学校官方认证页。\n`);
-      else process.stdout.write('为防钓鱼，程序不会自动打开来源不明的重定向。先核对域名；确认可信后运行 LinkSuture.cmd portal --open 打开完整地址（可能包含会话参数，程序不会把它写入日志/报告）。\n');
+      else process.stdout.write('为防钓鱼，程序不会自动打开来源不明的重定向。先核对域名；确认可信后运行 DSH-Campus-API-Fix.cmd portal --open 打开完整地址（可能包含会话参数，程序不会把它写入日志/报告）。\n');
     }
     else process.stdout.write('本次未识别到可安全打开的门户地址；如果浏览器能上网、其他应用不行，请直接访问学校认证页或运行 diagnose 区分本地/DNS/API 问题。\n');
   }
@@ -157,7 +157,7 @@ async function commandPortal(cfg, flags) {
 async function commandGuard(cfg, flags) {
   const lock = engine.acquireLock(cfg);
   if (!lock.ok) {
-    process.stderr.write(`[LinkSuture] 已有守护进程在运行（PID ${lock.holder.pid}，启动于 ${lock.holder.startedAt}）。本次不重复启动。\n`);
+    process.stderr.write(`[DSH Campus API Fix] 已有守护进程在运行（PID ${lock.holder.pid}，启动于 ${lock.holder.startedAt}）。本次不重复启动。\n`);
     return 1;
   }
   let stopping = false;
@@ -165,19 +165,56 @@ async function commandGuard(cfg, flags) {
   const stop = (signal) => {
     if (!stopping) {
       stopping = true;
-      process.stderr.write(`\n[LinkSuture] 收到 ${signal}，本轮结束后安全退出。\n`);
+      process.stderr.write(`\n[DSH Campus API Fix] 收到 ${signal}，本轮结束后安全退出。\n`);
     }
   };
   process.on('SIGINT', () => stop('SIGINT'));
   process.on('SIGTERM', () => stop('SIGTERM'));
+  // The guard is long-lived, so read the settings file again when it changes.
+  // The UI route and this loop share the same user file; clamping/validation is
+  // identical. A failed reload keeps the last known-good config and is logged
+  // once per file version rather than retried every tick.
+  const configFingerprint = () => {
+    const files = [userConfigFile()];
+    if (flags.config) files.push(path.resolve(flags.config));
+    return files.map((file) => {
+      try { const st = fs.statSync(file); return `${file}|${st.mtimeMs}|${st.size}`; }
+      catch (error) { return `${file}|${error.code || 'missing'}`; }
+    }).join(';');
+  };
+  let configStamp = configFingerprint();
+  const reloadIfChanged = () => {
+    const nextStamp = configFingerprint();
+    if (nextStamp === configStamp) return false;
+    configStamp = nextStamp;
+    try {
+      cfg = configure(flags);
+      const snapshot = {
+        intervalSec: cfg.intervalSec, retrySec: cfg.retrySec, probeTimeoutMs: cfg.probeTimeoutMs,
+        dnsQueryTimeoutMs: cfg.dns.queryTimeoutMs, portalTimeoutMs: cfg.portal.timeoutMs,
+        failureThreshold: cfg.failureThreshold, reliableMinSamples: cfg.reliability.minSamples,
+        cooldownSec: cfg.reliability.cooldownSec, actionCooldownSec: cfg.repair.actionCooldownSec,
+        backoffMaxSec: cfg.repair.backoffMaxSec, postActionCheckSec: cfg.repair.postActionCheckSec,
+        maxRecoveryAttemptsPerHour: cfg.repair.maxRecoveryAttemptsPerHour,
+      };
+      engine.logEvent(cfg, 'info', 'guard_settings_reloaded', snapshot);
+      if (!flags.quiet && !flags.json) process.stdout.write(`[DSH Campus API Fix] 已热加载设置：常规巡检 ${cfg.intervalSec}s · 失败后复测 ${cfg.retrySec}s；下一轮立即生效。\n`);
+      return true;
+    } catch (error) {
+      engine.logEvent(cfg, 'error', 'guard_settings_reload_failed', { error: redact(error.message) });
+      process.stderr.write(`[DSH Campus API Fix] 新设置无效，继续使用上一份有效配置：${redact(error.message)}\n`);
+      return false;
+    }
+  };
   const maxCycles = flags['max-cycles'] ? Math.max(1, Number(flags['max-cycles'])) : Infinity;
   let cycle = 0;
   let waitMs = cfg.retrySec * 1000;
   try {
-    if (!flags.quiet && !flags.json) process.stdout.write(`LinkSuture 守护已启动 · 健康时每 ${cfg.intervalSec}s 巡检 · 连接失败后 ${cfg.retrySec}s 复测 · ${flags.dryRun ? '演练模式（不写入）' : '自动修复已启用'} · PID ${process.pid}\n按 Ctrl+C 停止。\n\n`);
+    if (!flags.quiet && !flags.json) process.stdout.write(`DSH Campus API Fix 守护已启动 · 健康时每 ${cfg.intervalSec}s 巡检 · 连接失败后 ${cfg.retrySec}s 复测 · ${flags.dryRun ? '演练模式（不写入）' : '自动修复已启用'} · PID ${process.pid}\n按 Ctrl+C 停止。\n\n`);
     engine.logEvent(cfg, 'info', 'guard_started', { pid: process.pid, intervalSec: cfg.intervalSec, retrySec: cfg.retrySec, dryRun: !!flags.dryRun, maxCycles: Number.isFinite(maxCycles) ? maxCycles : null });
     while (!stopping && cycle < maxCycles) {
       cycle++;
+      reloadIfChanged();
       try {
         const result = await engine.runOnce(cfg, 'guard', { dryRun: !!flags.dryRun });
         const saved = saveReport(cfg, result.report);
@@ -190,12 +227,15 @@ async function commandGuard(cfg, flags) {
         exitCode = 1;
         waitMs = cfg.retrySec * 1000;
         engine.logEvent(cfg, 'error', 'guard_cycle_failed', { error: redact(error.message) });
-        process.stderr.write(`[LinkSuture] 本轮检测出错：${redact(error.message)}\n`);
+        process.stderr.write(`[DSH Campus API Fix] 本轮检测出错：${redact(error.message)}\n`);
       }
       if (stopping || cycle >= maxCycles) break;
       // Wake periodically so Ctrl+C is responsive even with long intervals.
       const until = Date.now() + waitMs;
-      while (!stopping && Date.now() < until) await sleep(Math.min(500, until - Date.now()));
+      while (!stopping && Date.now() < until) {
+        if (configFingerprint() !== configStamp) break;
+        await sleep(Math.min(500, until - Date.now()));
+      }
     }
   } finally {
     if (cfg.repair.restoreOnCleanExit && !flags.dryRun) {
@@ -203,12 +243,12 @@ async function commandGuard(cfg, flags) {
         const state = engine.loadState(cfg);
         if (state.baseline || state.pinnedIp) {
           const r = engine.rollbackHosts(cfg);
-          if (!flags.json) process.stdout.write(`\n[LinkSuture] 守护退出，已恢复接管前的 hosts：${r.detail}\n`);
+          if (!flags.json) process.stdout.write(`\n[DSH Campus API Fix] 守护退出，已恢复接管前的 hosts：${r.detail}\n`);
           engine.logEvent(cfg, 'info', 'guard_exit_restore', { restored: r.restored });
         }
       } catch (error) {
         exitCode = 1;
-        process.stderr.write(`[LinkSuture] 退出时恢复 hosts 失败：${redact(error.message)}；请手动运行 LinkSuture.cmd rollback。\n`);
+        process.stderr.write(`[DSH Campus API Fix] 退出时恢复 hosts 失败：${redact(error.message)}；请手动运行 DSH-Campus-API-Fix.cmd rollback。\n`);
       }
     }
     engine.releaseLock(cfg);
@@ -236,20 +276,20 @@ function commandStatus(cfg, flags) {
     latestReport: latest ? { generatedAt: latest.generatedAt, verdict: latest.verdict, summary: latest.summary, html: cfg.paths.latestHtml } : null,
   };
   if (flags.json) { process.stdout.write(JSON.stringify(status, null, 2) + '\n'); return 0; }
-  process.stdout.write(`LinkSuture 状态 · ${localTime()}\n`);
+  process.stdout.write(`DSH Campus API Fix 状态 · ${localTime()}\n`);
   process.stdout.write(`目标：${cfg.targetHost}:${cfg.port}\n`);
   process.stdout.write(`巡检：健康时每 ${cfg.intervalSec} 秒 · 连接失败后每 ${cfg.retrySec} 秒复测\n`);
   process.stdout.write(`hosts：${info.error ? '读取失败 ' + info.error : `管理段 ${info.hasOwn ? info.ownIps.join(', ') : '未写入'}；旧脚本段 ${info.hasLegacy ? info.legacyIps.join(', ') : '不存在'}`}\n`);
   process.stdout.write(`状态：${state.lastVerdict ? (VERDICT_LABEL[state.lastVerdict] || state.lastVerdict) : '尚未运行过诊断'}；固定节点：${info.hasOwn ? info.ownIps.join(', ') : '无'}；可回滚原文：${state.baseline ? '有' : '无'}\n`);
   if (latest) process.stdout.write(`最近报告：${localTime(latest.generatedAt)} · ${latest.summary}\nHTML：${cfg.paths.latestHtml}\nJSON：${cfg.paths.latestJson}\n`);
-  else process.stdout.write('尚无报告；运行 LinkSuture.cmd diagnose 开始检测。\n');
+  else process.stdout.write('尚无报告；运行 DSH-Campus-API-Fix.cmd diagnose 开始检测。\n');
   return 0;
 }
 
 async function main() {
   const flags = parseArgs(process.argv.slice(2));
   if (flags.help || flags._.includes('help')) { process.stdout.write(HELP); return 0; }
-  if (flags.version || flags._.includes('version')) { process.stdout.write(`LinkSuture ${VERSION}\n`); return 0; }
+  if (flags.version || flags._.includes('version')) { process.stdout.write(`DSH Campus API Fix ${VERSION}\n`); return 0; }
   const command = flags._[0] || 'help';
   if (command === 'help') { process.stdout.write(HELP); return 0; }
   const cfg = configure(flags);
@@ -276,6 +316,6 @@ async function main() {
 }
 
 main().then((code) => { process.exitCode = code || 0; }).catch((error) => {
-  process.stderr.write(`[LinkSuture] 错误：${redact(error.stack || error.message)}\n`);
+  process.stderr.write(`[DSH Campus API Fix] 错误：${redact(error.stack || error.message)}\n`);
   process.exitCode = 1;
 });

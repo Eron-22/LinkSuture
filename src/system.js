@@ -170,7 +170,7 @@ function findConflictingProcesses() {
   if (process.platform !== 'win32') return [];
   const script = [
     '[Console]::OutputEncoding=[System.Text.Encoding]::UTF8',
-    "$p=@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'deepseek-fix\\.py|deepseek-force-backup\\.py|src[\\\\/]cli\\.js.*guard' -and $_.Name -match 'python|node' } | ForEach-Object { $isLegacy=($_.CommandLine -match 'deepseek-fix\\.py|deepseek-force-backup\\.py'); [pscustomobject]@{pid=[int]$_.ProcessId;name=$_.Name;kind=$(if($isLegacy){'legacy-fix-script'}else{'other-linksuture-guard'});legacy=$isLegacy} }) ",
+    "$p=@(Get-CimInstance Win32_Process | Where-Object { $_.ProcessId -ne $PID -and $_.CommandLine -match 'deepseek-fix\\.py|deepseek-force-backup\\.py|src[\\\\/]cli\\.js.*guard' -and $_.Name -match 'python|node' } | ForEach-Object { $isLegacy=($_.CommandLine -match 'deepseek-fix\\.py|deepseek-force-backup\\.py'); [pscustomobject]@{pid=[int]$_.ProcessId;name=$_.Name;kind=$(if($isLegacy){'legacy-fix-script'}else{'other-dsh-campus-api-fix-guard'});legacy=$isLegacy} }) ",
     '@($p) | ConvertTo-Json -Depth 4 -Compress',
   ].join('; ');
   const r = run(PS, ['-NoLogo', '-NoProfile', '-NonInteractive', '-Command', script], 12000);

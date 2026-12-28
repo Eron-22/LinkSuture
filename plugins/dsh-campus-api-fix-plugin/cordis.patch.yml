@@ -1,0 +1,5 @@
+- insert:
+    - id: dsh-campus-api-fix-plugin
+      name: dsh-campus-api-fix-plugin
+      config:
+        dataDir: null

@@ -104,7 +104,7 @@ function requestPortalProbe(spec, timeoutMs) {
         connection: 'close',
         accept: 'text/html,text/plain;q=0.9,*/*;q=0.5',
         'cache-control': 'no-store',
-        'user-agent': 'LinkSuture captive-portal-check',
+        'user-agent': 'DSH Campus API Fix captive-portal-check',
       },
     }, (res) => {
       const chunks = [];

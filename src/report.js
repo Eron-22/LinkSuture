@@ -153,7 +153,7 @@ function sanitizeReportUrl(value) {
 function renderText(report, cfg, { color = false } = {}) {
   const c = (code, text) => color ? `\x1b[${code}m${text}\x1b[0m` : text;
   const out = [];
-  out.push(c('1;36', `LinkSuture ${VERSION} · 校园网与网络间歇故障诊断`));
+  out.push(c('1;36', `DSH Campus API Fix ${VERSION} · 校园网与网络间歇故障诊断`));
   out.push(`时间：${localTime(report.generatedAt)}    命令：${report.command}${report.dryRun ? '（演练，不改动）' : ''}`);
   out.push(`巡检节奏：健康时每 ${report.schedule?.intervalSec ?? cfg.intervalSec} 秒 · 连接失败/切换后每 ${report.schedule?.retrySec ?? cfg.retrySec} 秒复测`);
   out.push('');
@@ -201,7 +201,7 @@ function renderText(report, cfg, { color = false } = {}) {
   out.push('');
   out.push(c('1', 'hosts 与自动修复'));
   const hi = report.hosts || {};
-  out.push(`  ${hi.path || '系统 hosts'}：${hi.error ? '读取失败 ' + hi.error : `LinkSuture ${hi.hasOwn ? '正在管理 ' + (hi.ownIps || []).join(', ') : '未写入'}；旧脚本段 ${hi.hasLegacy ? '存在 ' + (hi.legacyIps || []).join(', ') : '不存在'}`}`);
+  out.push(`  ${hi.path || '系统 hosts'}：${hi.error ? '读取失败 ' + hi.error : `DSH Campus API Fix ${hi.hasOwn ? '正在管理 ' + (hi.ownIps || []).join(', ') : '未写入'}；旧脚本段 ${hi.hasLegacy ? '存在 ' + (hi.legacyIps || []).join(', ') : '不存在'}`}`);
   const actions = report.actionResults?.length ? report.actionResults : report.plannedActions || [];
   if (!actions.length) out.push('  本轮没有计划本地恢复或 hosts 改动。');
   for (const a of actions) {
@@ -299,7 +299,7 @@ function htmlShell(report, cfg) {
   const degradedNote = healthy === 0 && degraded > 0 && !['local_network_down', 'dhcp_lease_issue', 'captive_portal'].includes(report.verdict)
     ? `<aside class="notice warn"><span>!</span><div><strong>关键校验失败：HTTP 503 ≠ 节点可用</strong><p>本轮通过真实鉴权到达了上游，但健康校验未通过。程序不会据此改 hosts；请按下方建议处理线路/服务状态，稍后重试。</p></div></aside>` : '';
 
-  const portalBanner = portal.state === 'portal' ? `<aside class="notice portal"><span>↗</span><div><strong>先完成校园网 / 热点认证，再诊断 DeepSeek</strong><p>${esc(portal.summary)}${portal.loginUrl ? ` 疑似入口：<code>${esc(portal.loginUrl)}</code>，也可以运行 <code>LinkSuture.cmd portal</code> 由系统浏览器打开（地址已去除查询参数）。` : ' 请手动打开浏览器访问学校认证页。'}</p><p class="fine">LinkSuture 不会填写账号、密码或验证码，也不会绕过认证。</p></div></aside>`
+  const portalBanner = portal.state === 'portal' ? `<aside class="notice portal"><span>↗</span><div><strong>先完成校园网 / 热点认证，再诊断 DeepSeek</strong><p>${esc(portal.summary)}${portal.loginUrl ? ` 疑似入口：<code>${esc(portal.loginUrl)}</code>，也可以运行 <code>DSH-Campus-API-Fix.cmd portal</code> 由系统浏览器打开（地址已去除查询参数）。` : ' 请手动打开浏览器访问学校认证页。'}</p><p class="fine">DSH Campus API Fix 不会填写账号、密码或验证码，也不会绕过认证。</p></div></aside>`
     : portal.state === 'suspect' || portal.state === 'inconclusive' ? `<aside class="notice"><span>?</span><div><strong>门户识别未能下结论</strong><p>${esc(portal.summary)}</p></div></aside>` : '';
 
   const wifiCard = wifi ? `<div class="wifi-card"><div class="signal-ring ${signalTone}" style="--signal:${signal == null ? 0 : signal * 3.6}deg"><div><b>${signal == null ? '—' : signal + '%'}</b><span>信号强度</span></div></div><div class="wifi-meta"><span class="eyebrow">无线链路</span><h3>${wifi.ssid ? esc(wifi.ssid) : (signal == null ? '接口未提供信号强度' : 'Wi‑Fi 已连接')}</h3><p>${esc(wifi.state || '状态未知')}${wifi.authentication ? ' · ' + esc(wifi.authentication) : ''}</p><div class="chips">${wifi.radioType ? `<span>${esc(wifi.radioType)}</span>` : ''}${wifi.channel ? `<span>信道 ${esc(wifi.channel)}</span>` : ''}${wifi.receiveRate ? `<span>接收 ${esc(wifi.receiveRate)} Mbps</span>` : ''}${wifi.transmitRate ? `<span>发送 ${esc(wifi.transmitRate)} Mbps</span>` : ''}</div></div></div>` : '';
@@ -341,7 +341,7 @@ function htmlShell(report, cfg) {
 
   return `<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(report.verdict)} · LinkSuture 网络诊断简报</title>
+<title>${esc(report.verdict)} · DSH Campus API Fix 网络诊断简报</title>
 <style>
 :root{--ink:#eff6ff;--muted:#94a9c4;--faint:#64809f;--line:rgba(151,184,224,.14);--card:rgba(13,29,50,.78);--card2:rgba(16,36,61,.64);--cyan:#62d9ff;--mint:#4ce0b3;--gold:#ffd166;--coral:#ff7a85;--violet:#9e9bff;--mono:"Cascadia Mono","SFMono-Regular",Consolas,monospace;--sans:"Microsoft YaHei UI","PingFang SC","Noto Sans SC","Segoe UI",sans-serif}
 *{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;color:var(--ink);font:15px/1.7 var(--sans);background:#06101e;background-image:radial-gradient(ellipse 70% 48% at 10% -10%,rgba(45,144,219,.28),transparent 70%),radial-gradient(ellipse 55% 42% at 100% 8%,rgba(84,72,190,.22),transparent 72%),radial-gradient(ellipse 60% 45% at 50% 110%,rgba(16,124,121,.18),transparent 70%);background-attachment:fixed;min-height:100vh}
@@ -366,7 +366,7 @@ footer{margin-top:32px;padding-top:17px;border-top:1px solid var(--line);display
 @media(max-width:590px){.page{padding:19px 13px 32px}.topbar{align-items:flex-start}.meta{justify-content:flex-start}.hero{padding:25px 21px 22px;border-radius:21px}.hero-top{gap:12px}.status-orb{width:64px;height:64px;font-size:24px}.hero .summary{font-size:14px}.metrics{gap:9px}.metric{padding:14px}.metric b{font-size:22px}.pipeline{grid-template-columns:1fr}.hop{min-height:0;border-right:0}.section-head{align-items:flex-start;flex-direction:column;gap:2px}.panel{padding:20px 17px}.wifi-card{gap:17px}.signal-ring{width:108px;height:108px}.verify{align-items:flex-start;padding:18px}.kv{grid-template-columns:1fr}.tip{padding:15px}th,td{padding:10px 12px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style></head><body><main class="page">
-<header class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><linearGradient id="ng" x1="5" y1="3" x2="43" y2="45" gradientUnits="userSpaceOnUse"><stop stop-color="#62D9FF"/><stop offset="1" stop-color="#6789FF"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="14" fill="url(#ng)" opacity=".14"/><rect x="2.6" y="2.6" width="42.8" height="42.8" rx="13.5" stroke="url(#ng)" stroke-opacity=".6"/><path d="M10 28c4.3-5.4 8.5-5.4 12.8 0s8.5 5.4 12.8 0l2.4 2.8c-5.2 6.4-10.4 6.4-15.6 0-3.2-3.8-6.2-3.8-9.6 0L10 28Z" fill="url(#ng)"/><path d="M15 20.2c3-3.3 6-3.3 9 0s6 3.3 9 0" stroke="#B8F1FF" stroke-width="2.1" stroke-linecap="round"/><circle cx="24" cy="13" r="2.1" fill="#B8F1FF"/></svg><span><b>LinkSuture</b><small>Network Health Brief</small></span></div><div class="meta"><span class="chip"><i></i>本地生成 · 不上传遥测</span><span class="chip">v${esc(VERSION)} · ${esc(report.command)}${report.dryRun ? ' · 演练' : ''}</span></div></header>
+<header class="topbar"><div class="brand"><svg class="logo" viewBox="0 0 48 48" fill="none" aria-hidden="true"><defs><linearGradient id="ng" x1="5" y1="3" x2="43" y2="45" gradientUnits="userSpaceOnUse"><stop stop-color="#62D9FF"/><stop offset="1" stop-color="#6789FF"/></linearGradient></defs><rect x="2" y="2" width="44" height="44" rx="14" fill="url(#ng)" opacity=".14"/><rect x="2.6" y="2.6" width="42.8" height="42.8" rx="13.5" stroke="url(#ng)" stroke-opacity=".6"/><path d="M10 28c4.3-5.4 8.5-5.4 12.8 0s8.5 5.4 12.8 0l2.4 2.8c-5.2 6.4-10.4 6.4-15.6 0-3.2-3.8-6.2-3.8-9.6 0L10 28Z" fill="url(#ng)"/><path d="M15 20.2c3-3.3 6-3.3 9 0s6 3.3 9 0" stroke="#B8F1FF" stroke-width="2.1" stroke-linecap="round"/><circle cx="24" cy="13" r="2.1" fill="#B8F1FF"/></svg><span><b>DSH Campus API Fix</b><small>Network Health Brief</small></span></div><div class="meta"><span class="chip"><i></i>本地生成 · 不上传遥测</span><span class="chip">v${esc(VERSION)} · ${esc(report.command)}${report.dryRun ? ' · 演练' : ''}</span></div></header>
 
 <section class="hero ${esc(topTone)}" aria-label="诊断结论">
 <div class="hero-top"><div><span class="eyebrow">DIAGNOSIS / ${esc(report.verdict)}</span><div class="hero-pills"><span class="pill">${esc(heroPill)}</span><span class="pill dark">${esc(generated)}</span></div><h1>${esc(label)}</h1><p class="summary">${esc(report.summary)}</p></div><div class="status-orb" aria-hidden="true">${topTone === 'good' ? '✓' : topTone === 'danger' ? '!' : '↗'}</div></div>
@@ -400,13 +400,13 @@ ${degradedNote}
 <section><div class="section-head"><h2>为什么会这样，以及怎么处理</h2><p>按当前结论生成的针对性建议</p></div><div class="tips">${advice || '<article class="tip"><span class="tip-num">01</span><div><h3>暂无额外建议</h3><p>当前没有需要特别处理的事项。</p></div></article>'}</div></section>
 
 <details><summary>技术详情 · hosts、网卡与连接观察</summary><div class="detail-body">
-<div class="kv"><div><b>hosts</b><span>${isReveal ? esc(hi.path || '系统 hosts') : '系统 hosts（路径已隐藏）'}: ${hi.error ? '读取失败 ' + esc(hi.error) : `LinkSuture ${esc(ownText)}；旧脚本段 ${esc(legacyText)}`}</span></div><div><b>回滚备份</b><span>${report.state?.baselineCaptured ? '已保存，可用 rollback 恢复' : '尚未接管，无需备份'}</span></div><div><b>上次成功网络</b><span>${esc(report.state?.wifiProfile || '未记录')}</span></div><div><b>本地恢复计数</b><span>连续 ${esc(report.state?.recovery?.consecutive ?? 0)} 次 · 近一小时 ${esc(report.state?.recovery?.attemptsLastHour ?? 0)} 次</span></div></div>
+<div class="kv"><div><b>hosts</b><span>${isReveal ? esc(hi.path || '系统 hosts') : '系统 hosts（路径已隐藏）'}: ${hi.error ? '读取失败 ' + esc(hi.error) : `DSH Campus API Fix ${esc(ownText)}；旧脚本段 ${esc(legacyText)}`}</span></div><div><b>回滚备份</b><span>${report.state?.baselineCaptured ? '已保存，可用 rollback 恢复' : '尚未接管，无需备份'}</span></div><div><b>上次成功网络</b><span>${esc(report.state?.wifiProfile || '未记录')}</span></div><div><b>本地恢复计数</b><span>连续 ${esc(report.state?.recovery?.consecutive ?? 0)} 次 · 近一小时 ${esc(report.state?.recovery?.attemptsLastHour ?? 0)} 次</span></div></div>
 ${adapterRows ? `<h4>物理网卡</h4><div class="card table-card"><table><thead><tr><th>名称</th><th>状态</th><th>速率</th><th>型号</th></tr></thead><tbody>${adapterRows}</tbody></table></div>` : ''}
 ${wifiDetails ? `<h4>无线接口明细</h4><div class="card table-card"><table><thead><tr><th>网络 / 接口</th><th>状态</th><th>信号</th><th>制式</th><th>信道</th><th>接收 / 发送</th></tr></thead><tbody>${wifiDetails}</tbody></table></div>` : ''}
 ${connectRows ? `<h4>DSH 已建立的 443 连接（被动观察）</h4><div class="card table-card"><table><thead><tr><th>进程</th><th>目的节点</th><th>目的端口</th><th>本地端口</th></tr></thead><tbody>${connectRows}</tbody></table></div><p class="fine">已建立的 TCP 连接不会因为改 hosts 自动迁移。修复帮助之后的新请求；当前等待中的请求可能已经失败。</p>` : ''}
 ${notes ? `<ul class="notes">${notes}</ul>` : ''}
 </div></details>
-<footer><span><b>LinkSuture ${esc(VERSION)}</b> · 只为诊断读取最低限度信息，不保存密码/API Key/账号令牌。</span><span>凭据只允许发往 <b>${esc(report.dns?.host || 'api.deepseek.com')}</b> 的 TLS 验证连接 · 报告不包含凭据值。</span></footer>
+<footer><span><b>DSH Campus API Fix ${esc(VERSION)}</b> · 只为诊断读取最低限度信息，不保存密码/API Key/账号令牌。</span><span>凭据只允许发往 <b>${esc(report.dns?.host || 'api.deepseek.com')}</b> 的 TLS 验证连接 · 报告不包含凭据值。</span></footer>
 </main></body></html>`;
 }
 
