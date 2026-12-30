@@ -1,0 +1,8 @@
+{
+  "name": "dsh-campus-api-fix-guard",
+  "version": "0.2.3",
+  "private": true,
+  "description": "Bundled guard runtime for dsh-campus-api-fix-plugin.",
+  "license": "MIT",
+  "main": "src/cli.js"
+}

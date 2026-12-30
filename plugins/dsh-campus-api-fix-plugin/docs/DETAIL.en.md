@@ -1,4 +1,4 @@
-# DSH Campus API Fix 0.2.2 — Implementation Notes
+# DSH Campus API Fix 0.2.3 — Implementation Notes
 
 [Plugin README](../README.md) · [中文](DETAIL.zh.md) · [Project home](../../../README.md)
 
@@ -51,10 +51,10 @@ local config.json ────────── POST /dsh-campus-api-fix/settin
 
 ## Running in DSH
 
-- Install through DSH → Plugins → Add plugin → the `plugins/dsh-campus-api-fix-plugin` directory, or the release's `dsh-campus-api-fix-plugin-0.2.2.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
-- Start `.\Start-AutoFix.cmd` before previewing. If the card says data is stale, check the guard console and report time. The plugin does not launch the guard.
-- Compatibility: DSH `0.4.0-rc.1` (desktop Web), Node ≥20. The form does not edit hosts, reconnect Wi-Fi, change DSH retry protection, execute commands, or edit arbitrary config keys.
-- Upgrading from the former `linksuture-dsh`: disable/remove the old package in DSH plugin management, then install `dsh-campus-api-fix-plugin@0.2.2`. The new guard still reads the old status file format and adopts the former hosts markers on first write. Do not run guards from both versions at once.
+- Install through DSH → Plugins → Add plugin → the `plugins/dsh-campus-api-fix-plugin` directory, or the release's `dsh-campus-api-fix-plugin-0.2.3.tgz`. Do not hand-edit the profile's `package.json` or installation metadata; the DSH bundle mechanism resolves, enables, and reloads packages. A running DSH reloads local bundle changes or prompts for a refresh.
+- Autostart: `apply(ctx, config)` in `index.js` calls `autostart.ensureGuard({ dataDir })` by default and uses only the bundled `guard/src/cli.js guard --quiet` (`sync-guard.cjs` copies root `src/` and `config.json` during `prepack`). A live PID lock is reused and a stale lock is ignored. Node is resolved from an explicit path, PATH, then DSH desktop's bundled runtime. Spawn errors only log a warning and never block DSH startup. The detached guard is not guaranteed to outlive DSH; the next DSH launch starts it again automatically. `Start-AutoFix.cmd` remains for standalone use or an elevated repair session. Do not run guards from two versions at once.
+- Compatibility: DSH `0.4.0-rc.2` (desktop Web), Node ≥20. The form does not edit hosts, reconnect Wi-Fi, change DSH retry protection, execute commands, or edit arbitrary config keys.
+- Upgrading from the former `linksuture-dsh`: disable/remove the old package in DSH plugin management, then install `dsh-campus-api-fix-plugin@0.2.3`. The new guard still reads the old status file format and adopts the former hosts markers on first write.
 
 ## DSH protection settings
 
@@ -62,7 +62,7 @@ For the two existing providers `llm-deepseek` and `llm-deepseek-account`, the `c
 
 ## Verification and release
 
-- `npm test`: 51 tests covering scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host status/settings route methods and same-origin validation/error handling, settings metadata/bounds, atomic save/reset, migration, corrupt JSON, real subprocess hot reload, the Settings slot and subject filter, bilingual key parity, dangerous browser storage APIs, and a static guard against client timers.
+- `npm test`: 63 tests covering scheduling, EWMA convergence and thresholds, cooldown/margin, report redaction, Host status/settings route methods and same-origin validation/error handling, settings metadata/bounds, atomic save/reset, migration, corrupt JSON, real subprocess hot reload, the Settings slot and subject filter, bilingual key parity, dangerous browser storage APIs, static guards against client timers, byte-for-byte bundled-guard sync, Node resolution, live-PID reuse, stale-lock launch, spawn failure degradation, default mount autostart, and direct hosts write fallback when temp-file creation fails.
 - Live preview: install and load the plugin in a running DSH, confirm no DSH Campus API Fix composer card appears in conversations, open the DSH Campus API Fix detail in plugin management and verify the live status card, node details, and settings form on its Settings page; then check status JSON contains no credential fields. Archived screenshots are release evidence, not a substitute for a live test.
-- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack`. Both are version `0.2.2`; release assets include SHA-256.
+- The root archive contains CLI, DSH bundle, and Chinese/English docs; the namespaced plugin is packed separately with `npm pack` (its `prepack` script syncs `guard/`). Both are version `0.2.3`; release assets include SHA-256.
 - MIT, unofficial, no warranty. Read-only does not remove authorization duties: use only on owned or authorized devices and redact reports before sharing.

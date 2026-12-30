@@ -1,7 +1,7 @@
 {
   "name": "dsh-campus-api-fix-plugin",
-  "version": "0.2.2",
-  "description": "DSH Campus API Fix status card and scoped guard settings for DeepSeek Harness.",
+  "version": "0.2.3",
+  "description": "封闭网络适用（如校园网）：DSH Campus API Fix 的自动启动守护、状态卡与巡检设置插件。",
   "license": "MIT",
   "type": "module",
   "exports": {
@@ -14,13 +14,19 @@
   "files": [
     "index.js",
     "settings.cjs",
+    "autostart.cjs",
+    "guard",
     "client.js",
     "cordis.patch.yml",
     "locale/*.json",
     "docs",
     "icon.svg",
+    "LICENSE",
     "README.md"
   ],
+  "scripts": {
+    "prepack": "node sync-guard.cjs"
+  },
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
@@ -39,6 +45,8 @@
   "keywords": [
     "deepseek-harness",
     "dsh-plugin",
+    "campus-network",
+    "closed-network",
     "network",
     "reliability"
   ]

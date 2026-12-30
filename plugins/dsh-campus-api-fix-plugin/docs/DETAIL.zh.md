@@ -1,4 +1,4 @@
-# DSH Campus API Fix 0.2.2 — 实现说明
+# DSH Campus API Fix 0.2.3 — 实现说明
 
 [插件说明](../README.md) · [English](DETAIL.en.md) · [项目主页](../../../README.md)
 
@@ -51,10 +51,10 @@ DSH profile（只读白名单）───┘                                    
 
 ## 在 DSH 中运行
 
-- 安装：DSH → Plugins → Add plugin → 选择 `plugins/dsh-campus-api-fix-plugin`；或使用发布包中的 `dsh-campus-api-fix-plugin-0.2.2.tgz`。不要手改 profile 的 `package.json` 或安装清单；DSH 的 bundle 机制负责解析、启用与重载。已运行的 DSH 会在插件安装或本地代码变更后重载/提示刷新。
-- 预览前启动：`.\Start-AutoFix.cmd`。卡片数据不新鲜时先看守护窗口是否仍在运行，再看报告时间。插件不负责拉起守护进程。
-- 兼容性：DSH `0.4.0-rc.1`（Web desktop），Node ≥20。表单不提供按钮去写 hosts、重连 Wi-Fi、修改 DSH 重试保护、运行命令或编辑任意配置。
-- 更新旧版 `linksuture-dsh`：先在 DSH 插件管理中停用/移除旧包，再安装 `dsh-campus-api-fix-plugin@0.2.2`；旧版守护输出的状态文件格式仍被读取，新 guard 首次写入时接管旧 hosts 标记。不要同时运行两个版本的守护。
+- 安装：DSH → Plugins → Add plugin → 选择 `plugins/dsh-campus-api-fix-plugin`；或使用发布包中的 `dsh-campus-api-fix-plugin-0.2.3.tgz`。不要手改 profile 的 `package.json` 或安装清单；DSH 的 bundle 机制负责解析、启用与重载。已运行的 DSH 会在插件安装或本地代码变更后重载/提示刷新。
+- 自动启动：`index.js` 的 `apply(ctx, config)` 默认调用 `autostart.ensureGuard({ dataDir })`，仅使用随包的 `guard/src/cli.js guard --quiet`（`sync-guard.cjs` 在 `prepack` 时从根 `src/`、`config.json` 同步）。存活 PID 锁直接复用，过期锁不阻止启动；Node 依次查显式路径、PATH、DSH 桌面自带运行时；spawn 错误只记警告，不拖垮 DSH 启动。守护是分离的后台进程，关闭 DSH 后不保证继续存在，下次打开 DSH 会再次自动拉起。`Start-AutoFix.cmd` 保留用于独立运行或需要管理员权限的修复场景。不要同时运行两个版本的守护。
+- 兼容性：DSH `0.4.0-rc.2`（Web desktop），Node ≥20。表单不提供按钮去写 hosts、重连 Wi-Fi、修改 DSH 重试保护、运行命令或编辑任意配置。
+- 更新旧版 `linksuture-dsh`：先在 DSH 插件管理中停用/移除旧包，再安装 `dsh-campus-api-fix-plugin@0.2.3`；旧版守护输出的状态文件格式仍被读取，新 guard 首次写入时接管旧 hosts 标记。
 
 ## DSH 保护参数
 
@@ -62,7 +62,7 @@ DSH profile（只读白名单）───┘                                    
 
 ## 验证与发布
 
-- `npm test`：51 项。覆盖 30/15 调度、EWMA 收敛与阈值、冷却/切换裕量、报告脱敏、Host 状态与设置路由方法/同源校验/错误处理、设置元数据与范围、原子保存/重置、迁移、损坏 JSON、真实子进程热加载、设置页槽位与 subject 过滤、双语文案完整性、危险存储 API 与禁止客户端定时器的静态检查。
+- `npm test`：63 项。覆盖 30/15 调度、EWMA 收敛与阈值、冷却/切换裕量、报告脱敏、Host 状态与设置路由方法/同源校验/错误处理、设置元数据与范围、原子保存/重置、迁移、损坏 JSON、真实子进程热加载、设置页槽位与 subject 过滤、双语文案完整性、危险存储 API 与禁止客户端定时器的静态检查，以及随包 guard 与根源码逐字节同步、Node 路径解析、存活 PID 复用、过期 PID 锁启动、spawn 失败降级、插件默认挂载拉起守护和 hosts 临时文件失败时的直接写入回退。
 - 实际预览：在正在运行的 DSH 中安装并加载插件，确认对话区没有 DSH Campus API Fix 输入区卡片，打开插件管理中的 DSH Campus API Fix 详情“设置”页可以看到实时状态卡、展开节点与设置表单；核对状态 JSON 不含凭据。截图属于发布留档，不代替真实运行验证。
-- 根项目发布包含 CLI、DSH 插件目录与中英文文档；插件命名空间包单独运行 `npm pack`。两者版本均为 `0.2.2`，发布资产附 SHA-256。
+- 根项目发布包含 CLI、DSH 插件目录与中英文文档；插件命名空间包单独运行 `npm pack`（自动执行 `prepack` 同步 `guard/`）。两者版本均为 `0.2.3`，发布资产附 SHA-256。
 - 许可证 MIT；非官方、无担保。只读不等于无权限：仅在自有或获授权设备上使用，提交问题时先给报告脱敏。

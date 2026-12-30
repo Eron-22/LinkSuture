@@ -13,15 +13,15 @@ window.__ModuleLoader__.load({
     const h = React.createElement
     const { useState, useEffect } = React
     const NS = 'dsh-campus-api-fix'
-    const PLUGIN_VERSION = '0.2.2'
+    const PLUGIN_VERSION = '0.2.3'
     const PLUGIN_PACKAGE = 'dsh-campus-api-fix-plugin'
 
     const zh = {
       localStatus: '本地状态',
-      online: '守护在线', stale: '状态数据过期', offline: '守护未运行', waiting: '等待首次巡检',
+      online: '守护在线', starting: '守护启动中，等待首轮巡检', stale: '状态数据过期', offline: '守护未运行', waiting: '等待首次巡检',
       refresh: '刷新', refreshAria: '刷新 DSH Campus API Fix 状态',
       loading: '正在读取本地守护状态…', loadError: '暂时读不到状态',
-      noDataTitle: '还没有守护状态', noDataHint: '启动 DSH Campus API Fix 自动修复后，这里会显示实时状态。',
+      noDataTitle: '还没有守护状态', noDataHint: '守护会随 DSH 自动启动，首轮巡检完成后这里会显示实时状态。',
       currentNode: '当前节点', unpinned: '暂未固定节点',
       checks: '巡检与重试', failureRetry: '失败后', secondsUnit: '秒',
       reliabilityRecord: '可靠性记录', cooling: '冷却',
@@ -53,10 +53,10 @@ window.__ModuleLoader__.load({
 
     const en = {
       localStatus: 'Local status',
-      online: 'Guard online', stale: 'Status is stale', offline: 'Guard is not running', waiting: 'Waiting for first check',
+      online: 'Guard online', starting: 'Guard starting; waiting for the first check', stale: 'Status is stale', offline: 'Guard is not running', waiting: 'Waiting for first check',
       refresh: 'Refresh', refreshAria: 'Refresh DSH Campus API Fix status',
       loading: 'Reading the local guard status…', loadError: 'Status is temporarily unavailable',
-      noDataTitle: 'No guard status yet', noDataHint: 'Start DSH Campus API Fix Auto Fix to see live status here.',
+      noDataTitle: 'No guard status yet', noDataHint: 'The guard starts automatically with DSH. Live status appears after the first check finishes.',
       currentNode: 'Current node', unpinned: 'No pinned node',
       checks: 'Checks and retries', failureRetry: 'retry', secondsUnit: 's',
       reliabilityRecord: 'Reliability record', cooling: 'cooling',
@@ -195,8 +195,11 @@ window.__ModuleLoader__.load({
         }
         const levelLabel = (level) => tx(level in COLORS ? level : 'unknown')
         const tint = (hex, alpha) => hex + alpha
-        const status = !data || !data.available ? 'waiting' : (data.guard && data.guard.fresh ? 'online' : data.guard && data.guard.alive ? 'stale' : 'offline')
-        const statusColor = status === 'online' ? COLORS.reliable : status === 'stale' ? COLORS.watching : status === 'offline' ? COLORS.unreliable : COLORS.unknown
+        const guardStartedMs = data && data.guard && data.guard.startedAt ? Date.parse(data.guard.startedAt) : NaN
+        const guardStarting = Boolean(data && data.guard && data.guard.alive && !data.guard.fresh && Number.isFinite(guardStartedMs)
+          && Date.now() - guardStartedMs >= 0 && Date.now() - guardStartedMs <= 90000)
+        const status = !data || !data.available ? 'waiting' : (data.guard && data.guard.fresh ? 'online' : guardStarting ? 'starting' : data.guard && data.guard.alive ? 'stale' : 'offline')
+        const statusColor = status === 'online' ? COLORS.reliable : status === 'starting' || status === 'stale' ? COLORS.watching : status === 'offline' ? COLORS.unreliable : COLORS.unknown
         const pinnedLevel = data && data.pinned ? data.pinned.level : 'unknown'
         const providers = data && data.dsh && Array.isArray(data.dsh.providers) ? data.dsh.providers : []
         const provider = providers[0] || null

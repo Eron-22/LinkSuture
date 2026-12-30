@@ -1,6 +1,7 @@
 {
   "localStatus": "Local status",
   "online": "Guard online",
+  "starting": "Guard starting; waiting for the first check",
   "stale": "Status is stale",
   "offline": "Guard is not running",
   "waiting": "Waiting for first check",
@@ -9,7 +10,7 @@
   "loading": "Reading the local guard status…",
   "loadError": "Status is temporarily unavailable",
   "noDataTitle": "No guard status yet",
-  "noDataHint": "Start DSH Campus API Fix Auto Fix to see live status here.",
+  "noDataHint": "The guard starts automatically with DSH. Live status appears after the first check finishes.",
   "currentNode": "Current node",
   "unpinned": "No pinned node",
   "checks": "Checks and retries",

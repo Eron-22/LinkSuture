@@ -14,6 +14,7 @@ const require = createRequire(import.meta.url)
 const here = path.dirname(fileURLToPath(import.meta.url))
 const version = require('./package.json').version
 const settingsStore = require('./settings.cjs')
+const autostart = require('./autostart.cjs')
 const LEVEL_ORDER = { reliable: 3, watching: 2, unknown: 1, unreliable: 0 }
 const SCORE = { reliable: 0.70, unreliable: 0.50 }
 const STREAM_IDLE_TIMEOUT_DEFAULT_MS = 300000
@@ -319,6 +320,15 @@ async function settingsHandler(req, res, dataDir) {
 
 export function apply(ctx, config = {}) {
   const dataDir = config?.dataDir || undefined
+  // The plugin is the autostart entry point: when DSH opens, launch the
+  // bundled guard if no live guard owns the PID lock. Already-running guards
+  // (including a manual Start-AutoFix window) are reused, never duplicated.
+  // Set autoStart:false only for tests or an explicit operator opt-out;
+  // ensureGuard never throws, so a missing Node cannot break DSH startup.
+  if (config?.autoStart !== false) {
+    const launch = autostart.ensureGuard({ dataDir })
+    if (!launch.ok) console.warn(`[dsh-campus-api-fix] guard autostart: ${launch.status}`)
+  }
   ctx.effect(() => {
     const disposeStatus = ctx.webServer.register({
       kind: 'exact',

@@ -1,6 +1,7 @@
 {
   "localStatus": "本地状态",
   "online": "守护在线",
+  "starting": "守护启动中，等待首轮巡检",
   "stale": "状态数据过期",
   "offline": "守护未运行",
   "waiting": "等待首次巡检",
@@ -9,7 +10,7 @@
   "loading": "正在读取本地守护状态…",
   "loadError": "暂时读不到状态",
   "noDataTitle": "还没有守护状态",
-  "noDataHint": "启动 DSH Campus API Fix 自动修复后，这里会显示实时状态。",
+  "noDataHint": "守护会随 DSH 自动启动，首轮巡检完成后这里会显示实时状态。",
   "currentNode": "当前节点",
   "unpinned": "暂未固定节点",
   "checks": "巡检与重试",

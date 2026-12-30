@@ -111,12 +111,28 @@ function writeHosts(file, content) {
   const tmp = path.join(path.dirname(file), `.dsh-campus-api-fix-${process.pid}.tmp`);
   const buf = Buffer.from(content, 'utf8');
   try {
-    fs.writeFileSync(tmp, buf, { mode: 0o644 });
+    // The hosts file itself is often writable for standard users even when
+    // its directory is not (e.g. authenticated users have R,W on hosts but
+    // only RX on System32\drivers\etc). Try the atomic sibling-temp route
+    // first; if the directory is not writable, overwrite the already
+    // authorized target file directly. A failed temp write must not abort
+    // before that fallback has been attempted.
+    let tempReady = false;
     try {
-      fs.renameSync(tmp, file);
+      fs.writeFileSync(tmp, buf, { mode: 0o644 });
+      tempReady = true;
     } catch {
-      fs.writeFileSync(file, buf);
+      // Fall back to direct overwrite below.
     }
+    if (tempReady) {
+      try {
+        fs.renameSync(tmp, file);
+        return;
+      } catch {
+        // Cross-device or Windows sharing violations also fall back.
+      }
+    }
+    fs.writeFileSync(file, buf);
   } finally {
     try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
   }

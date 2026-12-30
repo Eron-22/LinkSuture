@@ -1,5 +1,25 @@
 # Changelog / 更新记录
 
+## 0.2.3 — 2026-12-30
+
+### Fixed / 修正
+
+- The DSH plugin now actually starts the guard. Previously `dsh-campus-api-fix-plugin@0.2.2` only displayed the status card and settings; it never launched the guard, so reopening DSH naturally showed “未启动/守护未运行” until `Start-AutoFix.cmd` was run separately. `@0.2.3` bundles the complete guard runtime inside the plugin and calls the fixed `guard/src/cli.js guard --quiet` entry once when the plugin mounts. A live `guard.lock` PID is reused instead of spawning a duplicate; a stale lock is ignored. Node is located from an explicit path, PATH, or DSH desktop's bundled runtime, and a missing Node or failed spawn only logs `guard autostart: ...` without breaking DSH startup. Set `autoStart:false` only for tests or explicit opt-out. / 修复插件重开后显示未启动的根本原因：0.2.2 只展示状态卡和设置，从未真正拉起守护。0.2.3 在插件内打包完整守护运行时，挂载时调用固定入口自动启动；存活 PID 直接复用，过期锁不阻塞重启，支持 PATH 与 DSH 自带 Node；失败只记日志，不影响 DSH 启动。自动启动不申请管理员权限。
+- Non-elevated hosts writes no longer fail just because `C:\Windows\System32\drivers\etc` does not allow creating a sibling temporary file. `writeHosts` still prefers atomic temp+rename, but when the temp file cannot be created it now falls back to overwriting the already writable `hosts` file directly; the temporary file is cleaned up in all cases. / 修正非管理员权限下 hosts 回退写入：etc 目录不可建临时文件时不再提前失败，而是直接覆盖已有写权限的 hosts 目标并清理残留临时文件。
+- Added a “守护启动中，等待首轮巡检 / Guard starting” state for a freshly alive guard without a report yet, replacing the misleading immediate offline badge. Settings default to auto-start; `autoStart: false` remains an explicit opt-out. / 新增启动中状态，避免守护刚拉起但尚未完成首轮巡检时误报未运行。
+
+### Changed / 调整
+
+- Repositioned the root package, DSH plugin, settings card, and READMEs as **封闭网络适用（如校园网）/ built for closed networks** — campus Wi-Fi and similarly restricted networks with captive portals or gated egress. Version advanced to `0.2.3`; plugin packaging automatically syncs the bundled guard runtime before `npm pack`. / 根包、插件与管理页描述统一改为“封闭网络适用（如校园网）”，版本升至 0.2.3，打包前自动同步随包守护。
+- Added 8 startup/hosts-fallback tests; full suite is now 63 passing tests. / 新增 8 项自动启动与 hosts 回退测试，完整套件共 63 项通过。
+
+### Security / 安全
+
+- Logs are now redacted before writing: Authorization/Bearer values, `X-Api-Key`/`x_api_key`, `X-DSH-Auth-Token`, Cookie/Set-Cookie, `sk-` tokens, sensitive URL query values, labeled student-ID/account/password values, Windows user-directory names, `/home` user names, and MAC addresses. `redactValue` handles nested objects and arrays recursively and hides whole values for sensitive field names. / 日志在落盘前统一脱敏凭据、Cookie、带标签的学号/账号/密码、用户目录与 MAC 地址，并递归处理嵌套对象。
+- Saved HTML/JSON reports always redact credentials, including when `privacy.includeHostname=true` requests full technical detail. / 保存报告始终执行凭据脱敏，包括 `includeHostname=true` 时。
+- `repair` now requires explicit confirmation: interactive yes, or `--yes` in non-interactive environments after reviewing `repair --dry-run`; without confirmation it exits without changing anything. / `repair` 新增显式确认：交互输入确认，或在审阅演练后于非交互环境传入 `--yes`，否则不做任何修改并退出。
+- Added `SECURITY.md` private vulnerability-reporting link, credential/log/report redaction and hosts rollback descriptions; added PRIVACY, CONTRIBUTING, THIRD_PARTY_NOTICES and DSH submission materials; rewrote README quick start, troubleshooting, uninstall and rollback guidance. Added JavaScript/PowerShell syntax checks to CI and 6 submission tests; full suite is now 69 passing tests. / 补齐安全、隐私、贡献、第三方声明与提交材料，重写 5 分钟上手/排障/卸载回滚文档，CI 增加语法检查，新增 6 项提交相关测试，完整套件共 69 项通过。
+
 ## 0.2.2 — 2026-12-28
 
 ### Changed / 调整

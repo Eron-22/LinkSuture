@@ -1,7 +1,7 @@
 {
   "name": "dsh-campus-api-fix",
-  "version": "0.2.2",
-  "description": "DSH Campus API Fix: a zero-dependency Windows network diagnostics and reversible recovery tool for intermittent DeepSeek connectivity, with a DSH status and scoped settings plugin.",
+  "version": "0.2.3",
+  "description": "DSH Campus API Fix: 适用于校园网等封闭/受限网络的 DeepSeek 网络诊断与可逆自动修复工具，随 DSH 插件自动启动守护。",
   "license": "MIT",
   "main": "src/cli.js",
   "bin": {
@@ -15,8 +15,10 @@
     "*.cmd",
     "README.md",
     "LICENSE",
+    "THIRD_PARTY_NOTICES.md",
     "SECURITY.md",
     "PRIVACY.md",
+    "CONTRIBUTING.md",
     "CHANGELOG.md",
     "README.en.md"
   ],
@@ -26,7 +28,10 @@
     "guard": "node src/cli.js guard",
     "portal": "node src/cli.js portal",
     "start": "node src/cli.js guard",
-    "test": "node --test tests/hosts-engine.test.js tests/policy.test.js tests/hardening.test.js tests/reliability.test.js tests/plugin.test.js tests/settings.test.js tests/hotreload.test.js tests/optimization.test.js"
+    "lint:js": "node scripts/check-syntax.mjs",
+    "lint:ps": "node scripts/check-powershell-syntax.mjs",
+    "lint": "node scripts/check-syntax.mjs && node scripts/check-powershell-syntax.mjs",
+    "test": "node --test tests/hosts-engine.test.js tests/policy.test.js tests/hardening.test.js tests/reliability.test.js tests/plugin.test.js tests/settings.test.js tests/hotreload.test.js tests/optimization.test.js tests/submission.test.js tests/startup.test.js"
   },
   "engines": {
     "node": ">=20"
@@ -39,6 +44,8 @@
     "network",
     "dns",
     "captive-portal",
+    "campus-network",
+    "closed-network",
     "troubleshooting"
   ]
 }

@@ -10,6 +10,7 @@ permissions:
 jobs:
   test:
     runs-on: windows-latest
+    timeout-minutes: 15
     strategy:
       fail-fast: false
       matrix:
@@ -19,5 +20,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: ${{ matrix.node-version }}
+      - name: Check JavaScript syntax (no external linter)
+        run: npm run lint:js
+      - name: Check PowerShell syntax
+        shell: pwsh
+        run: npm run lint:ps
       - name: Run unit tests (no dependencies to install)
         run: npm test

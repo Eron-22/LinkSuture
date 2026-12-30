@@ -53,7 +53,7 @@ test('DSH 插件快照只暴露白名单字段，正确显示固定节点、可�
   const fixture = fixtureData()
   try {
     const snapshot = buildSnapshot({ dataDir: fixture.data, profileDir: fixture.root, now: fixture.now })
-    assert.equal(snapshot.version, '0.2.2')
+    assert.equal(snapshot.version, '0.2.3')
     assert.equal(snapshot.available, true)
     assert.deepEqual(snapshot.schedule, { intervalSec: 30, retrySec: 15 })
     assert.equal(snapshot.guard.alive, true)
@@ -148,7 +148,7 @@ test('状态路由只接受 GET/HEAD；设置路由与状态路由同时注册�
       effect: (fn) => fn(),
       webServer: { register: (value) => { routes.set(value.path, value); return () => routes.delete(value.path) } },
     }
-    apply(ctx, { dataDir: fixture.data })
+    apply(ctx, { dataDir: fixture.data, autoStart: false })
     assert.deepEqual(Array.from(routes.keys()).sort(), ['/dsh-campus-api-fix/settings', '/dsh-campus-api-fix/status'])
     const route = routes.get('/dsh-campus-api-fix/status')
     assert.equal(route.kind, 'exact')
@@ -165,7 +165,7 @@ test('状态路由只接受 GET/HEAD；设置路由与状态路由同时注册�
     assert.equal(get.headers.get('cache-control'), 'no-store')
     const json = await get.json()
     assert.equal(json.app, 'DSH Campus API Fix')
-    assert.equal(json.version, '0.2.2')
+    assert.equal(json.version, '0.2.3')
     assert.equal(json.schedule.intervalSec, 30)
     const head = await route.resource(new Request('http://localhost/dsh-campus-api-fix/status', { method: 'HEAD' }))
     assert.equal(head.status, 200)
@@ -224,7 +224,7 @@ test('网页模块只向 DSH Campus API Fix 插件详情的设置页注册状态
   assert.equal(source.includes('conversation.composer.dock'), false)
   assert.equal(source.includes('plugins.bundle.settings'), true)
   const pkg = JSON.parse(fs.readFileSync(path.join(pluginDir, 'package.json'), 'utf8'))
-  assert.equal(pkg.version, '0.2.2')
+  assert.equal(pkg.version, '0.2.3')
   assert.equal(pkg.files.includes('settings.cjs'), true)
   assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-plugin-manager'])
   assert.equal(/https?:\/\//.test(source), false)

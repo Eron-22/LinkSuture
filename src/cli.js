@@ -4,6 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
+const readline = require('node:readline/promises');
 const { loadConfig, validateConfig, ROOT, userConfigFile } = require('./config');
 const engine = require('./engine');
 const hosts = require('./hosts');
@@ -17,8 +18,9 @@ const HELP = `DSH Campus API Fix ${VERSION} — 校园网 / Wi‑Fi 间歇故障
 
 用法（在项目目录下）：
   DSH-Campus-API-Fix.cmd diagnose       只检测、不改任何设置；生成中文报告
-  DSH-Campus-API-Fix.cmd repair         检测一次，有问题立即自动修复
+  DSH-Campus-API-Fix.cmd repair         检测一次；交互确认后修复（或用 --yes 显式确认）
   DSH-Campus-API-Fix.cmd repair --dry-run   只显示准备修复什么，不实际写入
+  DSH-Campus-API-Fix.cmd repair --yes   已阅读 dry-run 结果后，显式确认执行修复（非交互环境必需）
   DSH-Campus-API-Fix.cmd guard          持续守护，检测到问题自动修复（推荐配合管理员运行）
   DSH-Campus-API-Fix.cmd portal         检查是否被校园网/热点登录门户拦截（只显示入口，不自动打开）
   DSH-Campus-API-Fix.cmd portal --open  核对入口域名后，显式让系统浏览器打开完整登录地址
@@ -37,6 +39,7 @@ const HELP = `DSH Campus API Fix ${VERSION} — 校园网 / Wi‑Fi 间歇故障
   --auth <模式>     api-key（默认，公开 API）| account-message（需另在私有配置设 allowAccountTokenProbe=true）| none
   --aggressive      本地恢复一次无效后允许尝试重启网卡（需要管理员；可能造成短暂断网）
   --dry-run         演练：不改 hosts、不重连网络、不重启网卡、不刷新租约
+  --yes             显式确认 repair 执行；非交互环境缺少 --yes 时直接拒绝，不修改任何设置
   --json            输出机器可读 JSON
   --no-color        禁用终端颜色
   --max-cycles <N>  仅守护模式：跑 N 轮后退出（测试用）
@@ -66,6 +69,7 @@ function parseArgs(argv) {
     else if (a === '--aggressive') flags.aggressive = true;
     else if (a === '--quiet') flags.quiet = true;
     else if (a === '--open') flags.open = true;
+    else if (a === '--yes' || a === '-y') flags.yes = true;
     else if (a === '--help' || a === '-h') flags.help = true;
     else if (a === '--version') flags.version = true;
     else if (a.startsWith('-')) throw new Error(`未知选项：${a}`);
@@ -77,7 +81,7 @@ function parseArgs(argv) {
 function configure(flags) {
   const cfg = loadConfig(flags.config);
   if (flags.auth) {
-    if (!['auto', 'api-key', 'account', 'account-message', 'none'].includes(flags.auth)) throw new Error('--auth 只能是 auto、api-key、account 或 none');
+    if (!['auto', 'api-key', 'account', 'account-message', 'none'].includes(flags.auth)) throw new Error('--auth 只能是 auto、api-key、account、account-message 或 none');
     cfg.credentials.mode = flags.auth === 'account' ? 'account-message' : flags.auth;
   }
   if (flags.interval) {
@@ -100,6 +104,24 @@ function configure(flags) {
   // loadConfig() validated the file. Validate the effective configuration,
   // not just the file that happened to be loaded before CLI overrides.
   return validateConfig(cfg);
+}
+
+async function confirmRepair(flags, io = {}) {
+  if (flags.dryRun || flags.yes) return true;
+  const input = io.input || process.stdin;
+  const output = io.output || process.stderr;
+  if (!input.isTTY || !output.isTTY) {
+    output.write('[DSH Campus API Fix] repair 可能修改 hosts 或网络适配器。非交互环境请先运行 repair --dry-run，再显式加 --yes 确认执行；本次未执行。\n');
+    return false;
+  }
+  const createInterface = io.createInterface || ((options) => readline.createInterface(options));
+  const rl = createInterface({ input, output });
+  try {
+    const answer = await rl.question('[DSH Campus API Fix] repair 可能修改 hosts 或网络适配器。确认执行？输入 y 确认，其他输入取消：');
+    return /^(?:y|yes|是|确认)$/i.test(String(answer).trim());
+  } finally {
+    rl.close();
+  }
 }
 
 function printHuman(report, cfg, flags, saved) {
@@ -317,6 +339,7 @@ async function main() {
   if (flags.version || flags._.includes('version')) { process.stdout.write(`DSH Campus API Fix ${VERSION}\n`); return 0; }
   const command = flags._[0] || 'help';
   if (command === 'help') { process.stdout.write(HELP); return 0; }
+  if (command === 'repair' && !(await confirmRepair(flags))) return 2;
   const cfg = configure(flags);
   if (command === 'portal') return await commandPortal(cfg, flags);
   if (command === 'diagnose') { await commandWithReport('diagnose', cfg, flags); return 0; }
@@ -340,7 +363,11 @@ async function main() {
   return 2;
 }
 
-main().then((code) => { process.exitCode = code || 0; }).catch((error) => {
-  process.stderr.write(`[DSH Campus API Fix] 错误：${redact(error.stack || error.message)}\n`);
-  process.exitCode = 1;
-});
+module.exports = { parseArgs, configure, confirmRepair, main };
+
+if (require.main === module) {
+  main().then((code) => { process.exitCode = code || 0; }).catch((error) => {
+    process.stderr.write(`[DSH Campus API Fix] 错误：${redact(error.stack || error.message)}\n`);
+    process.exitCode = 1;
+  });
+}

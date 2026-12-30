@@ -183,7 +183,7 @@ test('插件设置路由同源写入、状态快照随设置变化，拒绝跨�
   try {
     writeJson(settings.userConfigPath(dir), { intervalSec: 36, keep: 'unknown' });
     const routes = new Map();
-    apply({ effect: (fn) => fn(), webServer: { register: (value) => { routes.set(value.path, value); return () => {}; } } }, { dataDir: dir });
+    apply({ effect: (fn) => fn(), webServer: { register: (value) => { routes.set(value.path, value); return () => {}; } } }, { dataDir: dir, autoStart: false });
     const route = routes.get('/dsh-campus-api-fix/settings');
     assert.equal(route.kind, 'exact');
     assert.equal(typeof route.handler, 'function');
@@ -212,7 +212,7 @@ test('插件设置路由同源写入、状态快照随设置变化，拒绝跨�
     assert.equal(saved.values['repair.postActionCheckSec'], 12);
     const snapshot = await (await routes.get('/dsh-campus-api-fix/status').resource(new Request('http://localhost/dsh-campus-api-fix/status'))).json();
     assert.equal(snapshot.schedule.intervalSec, 51);
-    assert.equal(snapshot.version, '0.2.2');
+    assert.equal(snapshot.version, '0.2.3');
 
     const beforeRejects = fs.readFileSync(settings.userConfigPath(dir), 'utf8');
     const rejects = [

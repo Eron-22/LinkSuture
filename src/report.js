@@ -2,7 +2,7 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const { ensureDir, writeJsonAtomic, appendJsonl, localTime } = require('./util');
+const { ensureDir, writeJsonAtomic, appendJsonl, localTime, redactValue } = require('./util');
 const { version: VERSION } = require('../package.json');
 const { profileOf, isCoolingDown } = require('./reliability');
 
@@ -72,7 +72,7 @@ function reliabilityOf(candidate, cfg, now = Date.now()) {
 function sanitizeReport(report, cfg = {}) {
   const clean = JSON.parse(JSON.stringify(report || {}));
   const reveal = cfg.privacy?.includeHostname === true;
-  if (reveal) return clean;
+  if (reveal) return redactValue(clean);
   if (clean.hostInfo) delete clean.hostInfo.hostname;
   if (clean.hosts) { delete clean.hosts.path; delete clean.hosts.backupFile; }
   if (clean.dns) delete clean.dns.hostsFilePath;
@@ -139,7 +139,7 @@ function sanitizeReport(report, cfg = {}) {
     clean.dshConnections = { available: clean.dshConnections.available === true, connections: [], redacted: true };
   }
   clean.privacy = { ...(clean.privacy || {}), networkIdentifiersRedacted: true };
-  return clean;
+  return redactValue(clean);
 }
 
 function sanitizeReportUrl(value) {
